@@ -22,7 +22,7 @@ ros2/egg_xyz.py prints the eggs' X, Y, Z and distance and publishes egg/point (P
 # ======================== SETTINGS (defaults; one start can override them: ros2 launch ... name:=value) ====================
 MODEL_FILE = "egg_ball_ls_yolov8s.pt"   # in detection/yolo/
 THRESHOLD = "0.2"         # boxes passed to the tracker; it starts an object only at 0.5 (config/egg_bytetrack.yaml)
-DEVICE = "cpu"            # cpu, or cuda:0 if ROS's python has a CUDA torch
+DEVICE = "cuda:0"         # the RTX 5070 (CUDA torch 2.14.1+cu130 in ROS's python, ~4 ms/image); "cpu" without an NVIDIA GPU (~35 ms)
 # ===========================================================================================================================
 from pathlib import Path
 

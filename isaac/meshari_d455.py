@@ -354,7 +354,8 @@ class EggTwin:
         if not rclpy.ok():
             rclpy.init()
         self.node = rclpy.create_node("egg_twin")
-        self.node.create_subscription(PoseArray, TWIN_TOPIC, self._on_points, 10)
+        # queue of 1: only the newest egg positions count (at 30 detections/s an older backlog would delay the twin)
+        self.node.create_subscription(PoseArray, TWIN_TOPIC, self._on_points, 1)
         self.pub = self.node.create_publisher(PoseArray, "/twin/egg_poses", 10)
         self.src_stamp = None
         mode = f"height above the real table (z {real_table_z:.3f} m)" if real_table_z is not None else "real X, Y, Z"
@@ -394,7 +395,8 @@ class EggTwin:
 
     def update(self):
         """Once per Isaac frame: read pending ROS messages, move / show / hide the sim eggs, publish them."""
-        self.rclpy.spin_once(self.node, timeout_sec=0.0)
+        for _ in range(5):                          # take everything waiting, not one message per Isaac frame
+            self.rclpy.spin_once(self.node, timeout_sec=0.0)
         now = time.time()
         for k, s in enumerate(self.slots):
             seen = s["pos"] is not None and now - s["last"] < TWIN_HIDE_AFTER_S

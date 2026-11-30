@@ -2,7 +2,8 @@
 # One-time setup for this project on Ubuntu 22.04 (safe to re-run).
 #   ROS 2 Humble (desktop: rclpy, rviz2, tf2) + realsense2_camera
 #   RealSense udev rule (camera access without root)
-#   egg detection: CPU torch + ultralytics 8.4.220 for the system Python 3.10 that ROS uses,
+#   egg detection: torch (CUDA 13.0 build with an NVIDIA GPU, else CPU) + ultralytics 8.4.220 for the system
+#   Python 3.10 that ROS uses,
 #   yolo_ros (mgonzs13, tag 4.7.1) built in ~/ros2_ws
 #   license-free detector: onnxruntime (MIT) for the system Python in ~/egg_free_pkgs
 # Usage: bash scripts/install_ubuntu.sh
@@ -35,10 +36,19 @@ sudo udevadm control --reload-rules && sudo udevadm trigger
 
 echo "== 4/6 Python packages for system Python 3.10 (user site, no sudo)"
 # numpy must stay 1.x (ROS Humble); packaging>=24.2 is needed by the newer setuptools that builds yolo_ros
-$PY -m pip install --user torch "torchvision==0.29.*" --index-url https://download.pytorch.org/whl/cpu
+# torch: CUDA 13.0 build when an NVIDIA GPU is present (yolo on the GPU, DEVICE = "cuda:0" in ros2/egg_yolo.launch.py,
+# ~2.5 GB download), else the CPU build (then set DEVICE = "cpu"). torch and torchvision must come from the SAME index.
+if command -v nvidia-smi >/dev/null && nvidia-smi >/dev/null 2>&1; then
+  TORCH_INDEX=https://download.pytorch.org/whl/cu130; TORCH_PIN=("torch==2.14.1+cu130" "torchvision==0.29.1+cu130")
+  echo "   NVIDIA GPU found -> CUDA torch"
+else
+  TORCH_INDEX=https://download.pytorch.org/whl/cpu; TORCH_PIN=("torch==2.14.1+cpu" "torchvision==0.29.2+cpu")
+  echo "   no NVIDIA GPU -> CPU torch; set DEVICE = \"cpu\" in ros2/egg_yolo.launch.py"
+fi
+$PY -m pip install --user "${TORCH_PIN[@]}" --index-url "$TORCH_INDEX" --extra-index-url https://pypi.org/simple
 $PY -m pip install --user "ultralytics==8.4.220" "lap>=0.5.12" "numpy<2" "packaging>=24.2" ftfy regex tqdm
-# ultralytics may replace torchvision with a CUDA build -> put the matching CPU build back
-$PY -m pip install --user --no-deps --force-reinstall "torchvision==0.29.*" --index-url https://download.pytorch.org/whl/cpu
+# ultralytics may replace torchvision -> put the matching build back
+$PY -m pip install --user --no-deps --force-reinstall "${TORCH_PIN[1]}" --index-url "$TORCH_INDEX"
 
 echo "== 5/6 yolo_ros 4.7.1 (the last Python/ultralytics release; it has use_3d) in ~/ros2_ws"
 mkdir -p "$HOME/ros2_ws/src"

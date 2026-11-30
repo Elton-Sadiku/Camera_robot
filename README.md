@@ -36,7 +36,7 @@ Changes are made and committed in `Camera_robot/` and copied to `Task2/`.
 
 Measured results (details in [Results](#results) and [Tests](#tests-delay-synchronisation-accuracy)): the egg is
 found in **160 / 160** held-out real frames and a ping-pong ball is called "egg" in **0 / 40** ball frames; delay from
-the camera image to the egg in Isaac Sim **~155 ms** (median), the sim egg sits **< 0.5 cm** from the measured real
+the camera image to the egg in Isaac Sim **~50 ms** (median, detection on the GPU; ~150 ms on the CPU), the sim egg sits **< 0.5 cm** from the measured real
 egg; the egg's height comes out within **~1 cm** of the table geometry.
 
 **Task status** (integration D455 → ROS 2 → Isaac Sim, validation, documentation, grasping applications): see
@@ -159,8 +159,8 @@ Ubuntu 22.04, ROS 2 Humble, Isaac Sim 5.1 in `~/isaacsim`, an NVIDIA GPU for Isa
 ```bash
 bash scripts/install_ubuntu.sh
 ```
-It installs: ROS 2 Humble + `realsense2_camera`, the RealSense udev rule, CPU torch + `ultralytics==8.4.220` for
-ROS's Python 3.10, and builds **yolo_ros tag 4.7.1** in `~/ros2_ws` (the newest yolo_ros is C++/ONNX without
+It installs: ROS 2 Humble + `realsense2_camera`, the RealSense udev rule, torch (**CUDA 13.0 build when an NVIDIA GPU
+is found**, else the CPU build) + `ultralytics==8.4.220` for ROS's Python 3.10, and builds **yolo_ros tag 4.7.1** in `~/ros2_ws` (the newest yolo_ros is C++/ONNX without
 `use_3d`; 4.7.1 is the last Python/ultralytics release). `env.sh` sources `~/ros2_ws/install/setup.bash`.
 
 For **training on the GPU** (only needed to retrain), ultralytics goes into a separate folder for Isaac Sim's
@@ -281,7 +281,7 @@ Arguments: `camera`, `rviz`, `base_frame`, `mount_x/y/z/roll/pitch/yaw`.
 
 ### `ros2/egg_yolo.launch.py`
 Includes yolo_ros' `yolo.launch.py` with: `model` = `detection/yolo/egg_ball_ls_yolov8s.pt`, `model_type:=YOLO`,
-`use_3d:=True`, `use_tracking:=True`, `target_frame:=base_link`, `threshold` 0.2, `device:=cpu`, the tracker
+`use_3d:=True`, `use_tracking:=True`, `target_frame:=base_link`, `threshold` 0.2, `device:=cuda:0` (GPU), the tracker
 `config/egg_bytetrack.yaml`, best-effort QoS, and per source:
 
 | `source:=` | colour | aligned depth / info | depth unit divisor | namespace |
@@ -295,7 +295,7 @@ intrinsics, and transforms the 3D box to `base_link` via TF → **debug_node** d
 **Anti-blink (hysteresis):** YOLO passes boxes from score 0.2; the tracker starts an object only at ≥ 0.5
 (`new_track_thresh`) but keeps an existing one down to 0.2 (`track_low_thresh`), so a score that wobbles around 0.5
 no longer makes the box blink.
-Options: `threshold:=…`, `device:=cuda:0` (needs a CUDA torch in ROS's Python), `model:=… model_type:=YOLO|World`.
+Options: `threshold:=…`, `device:=cpu` (no NVIDIA GPU; ~35 ms instead of ~4 ms per image), `model:=… model_type:=YOLO|World`.
 
 ### `ros2/egg_xyz.py`
 Subscribes to `detections_3d`. For each egg it looks up `camera_link` in TF and computes the straight-line
@@ -335,7 +335,7 @@ on it at `EGG_X`, `EGG_Y`.
 
 
 **Digital twin** (`--twin`), with the real pipeline running: **every egg the real D455 sees** (`/egg/points`)
-gets an egg in Isaac Sim at the same place (`base_link` = Isaac's world, ~10–12 Hz with the CPU detector). Up to 6
+gets an egg in Isaac Sim at the same place (`base_link` = Isaac's world, ~30 Hz with the GPU detector, ~12 Hz on the CPU). Up to 6
 eggs; each sim egg stays paired with the same real egg (nearest, 10 cm), smoothed, hidden 1 s after its real egg
 disappears. Height = sim table + the egg's height above the real table, so a lifted egg rises:
 `--twin-real-table <z>` = the real table's height in `base_link` (desk rig `1.028`); `--twin-real-z` uses the real
@@ -452,7 +452,7 @@ Details, license table and setup: `free_detector/README.md`. *Not legal advice �
 | librealsense + realsense2_camera (pyrealsense2) | 2.59.2 | D455 driver: colour, aligned depth, point cloud | robot | Apache-2.0 |
 | yolo_ros + yolo_msgs | 4.7.1 | YOLO detection, ByteTrack, 3D from depth | robot (YOLO path) | GPL-3.0 |
 | ultralytics | 8.4.220 | YOLO inference + training | robot (YOLO path), PC | AGPL-3.0 |
-| PyTorch, torchvision | CPU build (ROS), CUDA 2.7 (Isaac Sim) | inference + training | robot (YOLO path), PC | BSD-3 |
+| PyTorch, torchvision | 2.14.1 CUDA 13.0 (ROS), CUDA 2.7 (Isaac Sim) | inference + training | robot (YOLO path), PC | BSD-3 |
 | onnxruntime | 1.20.1 | D-FINE inference on the CPU | robot (free path) | MIT |
 | D-FINE-S weights `ustc-community/dfine-small-coco` | — | start model of the free detector | PC (training) | Apache-2.0 |
 | Hugging Face transformers | 4.57 | D-FINE training + ONNX export | PC | Apache-2.0 |
@@ -489,7 +489,7 @@ higher Z. To do: update `MOUNT_ARGS`, then the ruler test.
 | **Real + sim model (in use)** | **97 %** | **96 %** | **100 %** | **98 %, 10 false boxes** |
 
 (% = frames where the egg is found with score ≥ 0.5.) The misses are almost all frames where a hand holds the egg.
-Live: ~11–18 Hz on the CPU, position jitter < 1 mm for a still egg, egg height within ~1 cm of the table geometry;
+Live: ~30 Hz on the GPU (~12 Hz on the CPU), position jitter < 1 mm for a still egg, egg height within ~1 cm of the table geometry;
 in Isaac Sim the egg is placed within 1.3 cm of its true centre.
 
 **Egg vs ball** (held-out frames, score ≥ 0.5; Isaac Sim = 150 rendered validation images):
@@ -518,8 +518,21 @@ Same accuracy on real frames; the free model is ~2× slower on the CPU but live 
 
 **Delay and synchronisation** — `scripts/measure_sync.py` (twin running, `scripts/start_all.sh`). Every message
 carries the time stamp of the camera image it came from, so receive time − stamp = delay since the picture was taken.
-Measured 27.11.2026, desk rig, yolo_ros on the CPU, Isaac Sim twin on the RTX 5070, 45 s
-(`Documentation/tests/sync_20261127_155257.json`):
+
+**Detection on the GPU** (RTX 5070, `DEVICE = "cuda:0"`), 30.11.2026, 30 s (`Documentation/tests/sync_20261130_215413.json`):
+
+| | median | 95 % | max |
+|---|---|---|---|
+| camera driver (image → ROS) | 19 ms | 20 ms | 33 ms |
+| camera → egg X, Y, Z (detection + 3D) | 41 ms | 44 ms | 71 ms |
+| **camera → egg moved in Isaac Sim** | **50 ms** | **62 ms** | 81 ms |
+| sim egg vs real egg, X / Y (same image) | 0.0 cm | 0.0 cm | 0.3 cm |
+| rates | camera 30 fps, detection 29 Hz, twin 29 Hz | | |
+
+The twin keeps only the newest egg position (queue of 1, everything waiting read in each Isaac frame); with a queue
+of 10 the faster detection piled up and the twin lagged 360 ms.
+
+**Detection on the CPU** (before), 27.11.2026, 45 s (`Documentation/tests/sync_20261127_155257.json`):
 
 | | median | 95 % | max |
 |---|---|---|---|
@@ -533,9 +546,9 @@ Measured 27.11.2026, desk rig, yolo_ros on the CPU, Isaac Sim twin on the RTX 50
 camera → Isaac Sim **155 ms** (95 % 177 ms), sim egg vs real egg 0.0 cm, ~9 Hz. (It only keeps the newest camera
 image: with a queue of 5 old images piled up and the delay was 296 ms.)
 
-Rates: camera 30 fps, detection and twin updates ~12 Hz (the CPU detector is the bottleneck). The twin adds
+Rates on the CPU: camera 30 fps, detection and twin updates ~12 Hz (the CPU detector is the bottleneck). The twin adds
 ~16 ms (one Isaac frame + ROS); its smoothing (`SMOOTH` 0.4) makes the sim egg trail a **moving** egg by a few cm
-for ~0.2 s — the maxima above are such moments. Faster: GPU inference (CUDA torch / onnxruntime-gpu).
+for ~0.2 s — the maxima above are such moments.
 
 **Position accuracy with a ruler** — `scripts/measure_accuracy.py`: the egg is placed at ruler marks on the table
 (0, 10, 20, … cm); the measured distances between the marks are compared with the ruler.
@@ -569,7 +582,7 @@ practical tests, document, and identify applications for manipulation and graspi
 | Part | Done | Evidence | Open |
 |---|---|---|---|
 | Egg model D455 → ROS 2 → Isaac Sim | ⚠️ works, to improve | `meshari_d455.py --twin`, `start_all.sh` (twin), up to 6 eggs | **detection not yet reliable in every frame** (hand over the egg, image edge, egg on the ball holder, score near 0.5): more varied images + retraining; egg mesh is real-size, not a scan |
-| Real-time communication | ✅ | ~156 ms camera → Isaac Sim, ~12 Hz | GPU inference for > 25 Hz |
+| Real-time communication | ✅ | ~50 ms camera → Isaac Sim, ~30 Hz (GPU detection) | the free detector still on the CPU |
 | Object representation | ✅ (partly) | 57 × 44 mm egg, brown material, height above table, lift visible | egg orientation not transferred |
 | Spatial positioning | ⚠️ works, to improve | tilt measured from the table (11.75°, `measure_mount.py`); tape 30 cm → 29.9 cm, 45 cm → 44.3 cm (`egg_ends.py`); camera above the robot centre | **errors up to 7 mm, target < 5 mm**: more positions (60 cm, left/right, full ruler test), egg-centre correction, marker calibration; mount on the real robot |
 | Synchronisation | ✅ | image time stamps through the chain, sim egg = real egg (< 0.5 cm, 95 %) | — |
@@ -601,7 +614,8 @@ python3 scripts/record_demo_video.py --seconds 40 --out Documentation/egg_demo_l
 | Isaac Sim: "Could not import internal rclpy" / no `/sim` topics | start it with `isaac/isaac_ros2.sh`, not from a conda/ROS terminal |
 | render-product error flood in Isaac Sim | `meshari_d455.usd` rebuilt while open — close it, rebuild, reopen |
 | yolo_ros build: `canonicalize_version() ... strip_trailing_zero` | `pip install --user "packaging>=24.2"`, rebuild |
-| `operator torchvision::nms does not exist` | torchvision is a CUDA build: reinstall the `+cpu` one (install script) |
+| `operator torchvision::nms does not exist` | torch and torchvision builds differ (CPU vs CUDA): install both from the same index (install script) |
+| yolo fails with a CUDA error / no NVIDIA GPU | set `DEVICE = "cpu"` in `ros2/egg_yolo.launch.py` (or `device:=cpu`) |
 | training crashes at the end in a plot (`UnboundLocalError`) | already off (`plots=False`); copy `runs/<name>/weights/best.pt` if it ever happens |
 | only some frames detected, score near the threshold | zero-shot model in use, or a new place / light: record + retrain |
 | a ping-pong ball / round orange object detected as an egg | a 1-class model is in use: use `egg_ball_ls_yolov8s.pt` (default) or the free detector |
@@ -627,5 +641,5 @@ python3 scripts/record_demo_video.py --seconds 40 --out Documentation/egg_demo_l
 * **Egg orientation** is not estimated (the twin egg always has the same rotation).
 * When the camera is mounted in the robot, measure the tilt there and update `MOUNT_RPY`, set `MOUNT_ARGS=""` and
   `TWIN_ARGS="--twin-real-z"` in `scripts/start_all.sh` (measure with `scripts/measure_mount.py`).
-* GPU inference in ROS needs a CUDA torch (or onnxruntime-gpu) for Python 3.10; the CPU gives ~10–12 Hz live,
-  enough for picking still eggs.
+* The YOLO path runs on the GPU (CUDA torch 2.14.1+cu130 in ROS's Python 3.10, ~30 Hz); the license-free detector
+  still runs on the CPU (onnxruntime-gpu would speed it up). Without an NVIDIA GPU set `DEVICE = "cpu"` (~12 Hz).
