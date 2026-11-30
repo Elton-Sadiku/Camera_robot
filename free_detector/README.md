@@ -44,7 +44,7 @@ Training: 12 epochs (~2 min each, RTX 5070), best = epoch 9 (`models/dfine_s_egg
 ## Use
 
 ```bash
-cd ~/Desktop/camera/Camera1/Camera_robot
+cd ~/Desktop/camera/Camera1/Task2
 DETECTOR=free scripts/start_all.sh real      # real D455 + RViz
 DETECTOR=free scripts/start_all.sh           # real D455 + Isaac Sim twin
 DETECTOR=free scripts/start_all.sh sim       # Isaac Sim only
@@ -56,7 +56,7 @@ twin work unchanged. The image window shows `/free/dbg_image`.
 ## Train again (e.g. after new Label Studio labels)
 
 ```bash
-cd ~/Desktop/camera/Camera1/Camera_robot
+cd ~/Desktop/camera/Camera1/Task2
 python3 detection/import_label_studio.py <export.zip>              # new labels (see the main README)
 # rebuild detection/data/egg_ball_ls2_train.txt / _val.txt if needed, then:
 HF_HUB_OFFLINE=1 ~/isaacsim/python.sh free_detector/train_dfine.py --epochs 30      # ~50 min, RTX 5070

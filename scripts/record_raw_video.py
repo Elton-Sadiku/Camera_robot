@@ -16,6 +16,14 @@ timer exist only in the preview.
 Source 'camera' (default) opens the D455 directly with pyrealsense2 (no ROS needed, the driver must NOT be running);
 source 'ros' records /camera/camera/color/image_raw while ros2/d455.launch.py runs.
 """
+
+# ======================== SETTINGS (defaults; the command-line options override them for one run) =======================
+SECONDS = 60.0             # recording length
+FRAMES_EVERY = 10          # also save every Nth frame as JPG for labelling (0 = none)
+WIDTH, HEIGHT, FPS = 640, 480, 30   # same image the egg detector uses
+COUNTDOWN_S = 3            # seconds before recording starts
+JPEG_QUALITY = 95
+# =========================================================================================================================
 import argparse
 import os
 import shutil
@@ -37,12 +45,12 @@ except ImportError:
 
 ROOT = Path(__file__).resolve().parent.parent
 ap = argparse.ArgumentParser()
-ap.add_argument("--seconds", type=float, default=60.0, help="recording length (q / Ctrl+C stops earlier)")
-ap.add_argument("--frames-every", type=int, default=10, help="also save every Nth frame as JPG (0 = no frames)")
-ap.add_argument("--fps", type=int, default=30)
-ap.add_argument("--width", type=int, default=640)
-ap.add_argument("--height", type=int, default=480)
-ap.add_argument("--countdown", type=int, default=3, help="seconds before recording starts")
+ap.add_argument("--seconds", type=float, default=SECONDS, help="recording length (q / Ctrl+C stops earlier)")
+ap.add_argument("--frames-every", type=int, default=FRAMES_EVERY, help="also save every Nth frame as JPG (0 = no frames)")
+ap.add_argument("--fps", type=int, default=FPS)
+ap.add_argument("--width", type=int, default=WIDTH)
+ap.add_argument("--height", type=int, default=HEIGHT)
+ap.add_argument("--countdown", type=int, default=COUNTDOWN_S, help="seconds before recording starts")
 ap.add_argument("--source", choices=["camera", "ros"], default="camera")
 ap.add_argument("--topic", default="/camera/camera/color/image_raw")
 ap.add_argument("--no-preview", action="store_true")
@@ -149,7 +157,7 @@ try:
             img = cv2.resize(img, (args.width, args.height))
         writer.write(img)                                   # the clean image, nothing drawn on it
         if args.frames_every and n % args.frames_every == 0:
-            cv2.imwrite(str(out / "frames" / f"{out.name}_{n:06d}.jpg"), img, [cv2.IMWRITE_JPEG_QUALITY, 95])
+            cv2.imwrite(str(out / "frames" / f"{out.name}_{n:06d}.jpg"), img, [cv2.IMWRITE_JPEG_QUALITY, JPEG_QUALITY])
             saved += 1
         n += 1
         if not show(img, f"REC {time.time() - t0:5.1f} s   frames {saved}", True):

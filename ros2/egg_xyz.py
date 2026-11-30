@@ -10,6 +10,15 @@ Only eggs whose centre is 20 cm - 1 m from the camera count (-p min_distance_m:=
 the others are ignored (closer than ~16 cm the D455 has no depth, past 1 m the egg is out of the arms' reach).
 Also ignored: boxes whose real size (bbox3d.size from the depth) is not egg-like, 2-10 cm (egg: 44 x 57 mm).
 """
+
+# ======================== SETTINGS (defaults; one run can override them: --ros-args -p name:=value) ========================
+MIN_DISTANCE_M = 0.20     # eggs closer than this to the camera are ignored (the D455 has no depth below ~16 cm)
+MAX_DISTANCE_M = 1.0      # eggs farther than this are ignored (out of the arms' reach)
+MIN_EGG_SIZE_M = 0.02     # accepted real size of the box (an egg is 44 x 57 mm)
+MAX_EGG_SIZE_M = 0.10
+DETECTIONS_TOPIC = "/yolo/detections_3d"
+CAMERA_FRAME = "camera_link"
+# ===========================================================================================================================
 import math
 
 import rclpy
@@ -23,12 +32,12 @@ from yolo_msgs.msg import DetectionArray
 class EggXYZ(Node):
     def __init__(self):
         super().__init__("egg_xyz")
-        topic = self.declare_parameter("detections", "/yolo/detections_3d").value
-        self.cam_frame = self.declare_parameter("camera_frame", "camera_link").value
-        self.d_min = float(self.declare_parameter("min_distance_m", 0.20).value)
-        self.d_max = float(self.declare_parameter("max_distance_m", 1.0).value)
-        self.s_min = float(self.declare_parameter("min_size_m", 0.02).value)
-        self.s_max = float(self.declare_parameter("max_size_m", 0.10).value)
+        topic = self.declare_parameter("detections", DETECTIONS_TOPIC).value
+        self.cam_frame = self.declare_parameter("camera_frame", CAMERA_FRAME).value
+        self.d_min = float(self.declare_parameter("min_distance_m", MIN_DISTANCE_M).value)
+        self.d_max = float(self.declare_parameter("max_distance_m", MAX_DISTANCE_M).value)
+        self.s_min = float(self.declare_parameter("min_size_m", MIN_EGG_SIZE_M).value)
+        self.s_max = float(self.declare_parameter("max_size_m", MAX_EGG_SIZE_M).value)
         self.tf = Buffer()
         TransformListener(self.tf, self)
         self.pub = self.create_publisher(PointStamped, "egg/point", 1)

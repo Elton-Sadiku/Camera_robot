@@ -22,6 +22,18 @@ Filters as before: centre 20 cm - 1 m from camera_link, real size 2-10 cm.
 Anti-blink: a new object needs score >= threshold (0.5); an object seen in the previous frames stays while its
 score >= keep_threshold (0.3) and its box overlaps the old one.
 """
+
+# ======================== SETTINGS (defaults; one run can override them: --ros-args -p name:=value) ========================
+MODEL_NAME = "dfine_s_egg_ball"   # folder in free_detector/models/ holding model.onnx + labels.json
+THRESHOLD = 0.5           # score a NEW egg / ball needs to be shown
+KEEP_THRESHOLD = 0.3      # score an egg already seen needs to stay (anti-blink)
+MIN_DISTANCE_M = 0.20     # accepted egg distance from the camera
+MAX_DISTANCE_M = 1.0
+MIN_EGG_SIZE_M = 0.02     # accepted real size of the box (an egg is 44 x 57 mm)
+MAX_EGG_SIZE_M = 0.10
+EGG_RADIUS_M = 0.022      # visible egg surface -> egg centre (half the 44 mm egg width)
+CPU_THREADS = 4           # onnxruntime threads
+# ===========================================================================================================================
 import json
 import math
 import os
@@ -66,17 +78,17 @@ class EggDetect(Node):
     def __init__(self):
         super().__init__("egg_detect")
         src = self.declare_parameter("source", "real").value
-        model = self.declare_parameter("model", str(HERE / "models" / "dfine_s_egg_ball" / "model.onnx")).value
-        self.thr = float(self.declare_parameter("threshold", 0.5).value)
-        self.keep = float(self.declare_parameter("keep_threshold", 0.3).value)
+        model = self.declare_parameter("model", str(HERE / "models" / MODEL_NAME / "model.onnx")).value
+        self.thr = float(self.declare_parameter("threshold", THRESHOLD).value)
+        self.keep = float(self.declare_parameter("keep_threshold", KEEP_THRESHOLD).value)
         self.target = self.declare_parameter("target_frame", "base_link").value
         self.cam_frame = self.declare_parameter("camera_frame", "camera_link").value
-        self.d_min = float(self.declare_parameter("min_distance_m", 0.20).value)
-        self.d_max = float(self.declare_parameter("max_distance_m", 1.0).value)
-        self.s_min = float(self.declare_parameter("min_size_m", 0.02).value)
-        self.s_max = float(self.declare_parameter("max_size_m", 0.10).value)
-        self.offset = float(self.declare_parameter("surface_offset_m", 0.022).value)
-        threads = int(self.declare_parameter("threads", 4).value)
+        self.d_min = float(self.declare_parameter("min_distance_m", MIN_DISTANCE_M).value)
+        self.d_max = float(self.declare_parameter("max_distance_m", MAX_DISTANCE_M).value)
+        self.s_min = float(self.declare_parameter("min_size_m", MIN_EGG_SIZE_M).value)
+        self.s_max = float(self.declare_parameter("max_size_m", MAX_EGG_SIZE_M).value)
+        self.offset = float(self.declare_parameter("surface_offset_m", EGG_RADIUS_M).value)
+        threads = int(self.declare_parameter("threads", CPU_THREADS).value)
 
         so = ort.SessionOptions()
         so.intra_op_num_threads = threads

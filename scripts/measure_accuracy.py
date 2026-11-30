@@ -15,6 +15,12 @@ Reported:
   jitter           standard deviation of the 2 s of measurements at one mark (repeatability) (mm)
   distance from camera_link at every mark, for reference
 """
+
+# ======================== SETTINGS (defaults; the command-line options override them for one run) =======================
+EGG_TOPIC = "/egg/point"  # best egg (yolo path and free detector); /sim/egg/point for Isaac Sim
+SECONDS_PER_MARK = 2.0     # measurements averaged at every ruler mark
+MIN_VALUES = 5             # fewer measurements than this at a mark -> ask again
+# =========================================================================================================================
 import itertools
 import json
 import math
@@ -32,7 +38,7 @@ from rclpy.time import Time
 from tf2_ros import Buffer, TransformListener
 
 ROOT = Path(__file__).resolve().parent.parent
-TOPIC = sys.argv[1] if len(sys.argv) > 1 and not sys.argv[1].startswith("-") else "/egg/point"
+TOPIC = sys.argv[1] if len(sys.argv) > 1 and not sys.argv[1].startswith("-") else EGG_TOPIC
 
 
 class Acc(Node):
@@ -47,7 +53,7 @@ class Acc(Node):
         with self.lock:
             self.buf.append((time.time(), (m.point.x, m.point.y, m.point.z)))
 
-    def grab(self, secs=2.0):
+    def grab(self, secs=SECONDS_PER_MARK):
         t0 = time.time()
         time.sleep(secs)
         with self.lock:
@@ -76,7 +82,7 @@ while True:
         print("  a number please")
         continue
     pts = n.grab()
-    if len(pts) < 5:
+    if len(pts) < MIN_VALUES:
         print(f"  only {len(pts)} measurements in 2 s - is the egg detected (20 cm - 1 m)? try again")
         continue
     p = np.median(pts, axis=0)

@@ -1,6 +1,6 @@
 """Take photos with the D455 by pressing SPACE - in the same format the egg detector uses (640x480 colour, JPG).
 
-  cd ~/Desktop/camera/Camera1/Camera_robot/record
+  cd ~/Desktop/camera/Camera1/Task2/record
   python3 take_photos.py                 # photos are saved here, in record/
   python3 take_photos.py --out somewhere # or in another folder
 
@@ -11,6 +11,12 @@ The photos can be labelled in Label Studio ("Object Detection with Bounding Boxe
 as "YOLO with Images" and imported with detection/import_label_studio.py.
 The ROS camera driver must NOT be running (the D455 can be used by only one program at a time).
 """
+
+# ======================== SETTINGS (defaults; the command-line options override them for one run) =======================
+WIDTH, HEIGHT, FPS = 640, 480, 30   # same image the egg detector uses
+JPEG_QUALITY = 95          # 0-100
+FLASH_S = 0.15             # white flash in the preview after a photo
+# =========================================================================================================================
 import argparse
 import os
 import sys
@@ -30,9 +36,9 @@ except ImportError:
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--out", default=str(Path(__file__).resolve().parent), help="folder for the photos (default: record/)")
-ap.add_argument("--width", type=int, default=640)
-ap.add_argument("--height", type=int, default=480)
-ap.add_argument("--fps", type=int, default=30)
+ap.add_argument("--width", type=int, default=WIDTH)
+ap.add_argument("--height", type=int, default=HEIGHT)
+ap.add_argument("--fps", type=int, default=FPS)
 args = ap.parse_args()
 out = Path(args.out)
 out.mkdir(parents=True, exist_ok=True)
@@ -59,7 +65,7 @@ try:
             continue
         img = np.asanyarray(f.get_data()).copy()
         view = img.copy()
-        if time.time() - flash < 0.15:                      # short white flash after a photo
+        if time.time() - flash < FLASH_S:                      # short white flash after a photo
             view = cv2.addWeighted(view, 0.4, np.full_like(view, 255), 0.6, 0)
         cv2.putText(view, f"SPACE = photo   q = quit   photos: {n}", (10, 25), cv2.FONT_HERSHEY_SIMPLEX, 0.65,
                     (0, 255, 255), 2, cv2.LINE_AA)
@@ -68,7 +74,7 @@ try:
         if k == ord(" "):
             n += 1
             p = out / f"photo_{stamp}_{n:04d}.jpg"
-            cv2.imwrite(str(p), img, [cv2.IMWRITE_JPEG_QUALITY, 95])   # the clean image, nothing drawn on it
+            cv2.imwrite(str(p), img, [cv2.IMWRITE_JPEG_QUALITY, JPEG_QUALITY])   # the clean image, nothing drawn on it
             flash = time.time()
             print(f"  saved {p.name}", flush=True)
         elif k in (ord("q"), 27) or cv2.getWindowProperty(win, cv2.WND_PROP_VISIBLE) < 1:

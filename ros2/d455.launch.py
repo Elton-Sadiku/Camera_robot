@@ -17,6 +17,11 @@ TFs:
         camera:=true  -> published by realsense2_camera (factory calibration of your unit)
         camera:=false -> static: depth rpy -90/0/-90, colour from config/sim_color_extrinsics.json (the sim camera)
 """
+
+# ======================== SETTINGS ========================================================================================
+COLOR_PROFILE = "640,480,30"   # width,height,fps of the colour image (the egg models were trained on 640x480)
+DEPTH_PROFILE = "424,240,30"   # 424x240 has the shortest minimum depth (~16 cm); the mount is in shared/d455_model.py
+# ===========================================================================================================================
 import json
 import sys
 from pathlib import Path
@@ -59,8 +64,8 @@ def generate_launch_description():
         GroupAction(forwarding=False, condition=IfCondition(L("camera")), actions=[  # don't hand our args to rs_launch
             IncludeLaunchDescription(PythonLaunchDescriptionSource(str(rs_launch)), launch_arguments={
                 "camera_namespace": "camera", "camera_name": "camera",
-                "enable_color": "true", "rgb_camera.color_profile": "640,480,30",
-                "enable_depth": "true", "depth_module.depth_profile": "424,240,30",   # 424x240: min depth ~16 cm
+                "enable_color": "true", "rgb_camera.color_profile": COLOR_PROFILE,
+                "enable_depth": "true", "depth_module.depth_profile": DEPTH_PROFILE,   # 424x240: min depth ~16 cm
                 "align_depth.enable": "true", "enable_sync": "true",
                 "temporal_filter.enable": "true", "pointcloud.enable": "true",
                 "enable_infra1": "false", "enable_infra2": "false"}.items())]),

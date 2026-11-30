@@ -6,6 +6,12 @@ Needs the pipeline running (ros2/d455.launch.py, ros2/egg_yolo.launch.py). Usage
 The MP4 is written with OpenCV (mp4v) and, if ffmpeg is installed, re-encoded to H.264 so it plays everywhere
 (phones, WhatsApp, Teams, PowerPoint).
 """
+
+# ======================== SETTINGS (defaults; the command-line options override them for one run) =======================
+SECONDS = 30.0             # video length
+FPS = 15.0                 # video frame rate
+OUT = "Documentation/egg_demo.mp4"
+# =========================================================================================================================
 import argparse
 import math
 import shutil
@@ -23,10 +29,10 @@ from tf2_ros import Buffer, TransformListener
 from yolo_msgs.msg import DetectionArray
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--seconds", type=float, default=30.0)
-ap.add_argument("--out", default="Documentation/egg_demo.mp4")
+ap.add_argument("--seconds", type=float, default=SECONDS)
+ap.add_argument("--out", default=OUT)
 ap.add_argument("--ns", default="", help="'' for the real camera, /sim for Isaac Sim")
-ap.add_argument("--fps", type=float, default=15.0)
+ap.add_argument("--fps", type=float, default=FPS)
 args = ap.parse_args()
 
 rclpy.init()

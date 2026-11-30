@@ -10,10 +10,17 @@
 # and TWIN_ARGS="--twin-real-z".
 # Logs: /tmp/meshari_egg/*.log
 set -u
+# ======================== SETTINGS - change values here ==================================================================
+# camera tilt of the DESK TEST RIG in radians (1 deg = 0.0174533); measure with scripts/measure_mount.py.
+#   On the robot: MOUNT_ARGS=""  (then shared/d455_model.py MOUNT_RPY is used)
+MOUNT_ARGS="mount_pitch:=0.2051 mount_roll:=-0.0009"      # desk rig, measured 30.11.2026 12:29: 11.75 deg down, -0.05 deg roll, 14.2 cm above the table
+# height of the REAL table in base_link (m), so the Isaac Sim egg keeps its height above the table.
+#   On the robot (same table as the sim): TWIN_ARGS="--twin-real-z"
+TWIN_ARGS="--twin-real-table 1.011"                         # desk rig: 1.153 m camera - 0.142 m above the table
+LOG=/tmp/meshari_egg                                        # log files of every part
+# =========================================================================================================================
 MODE="${1:-twin}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-MOUNT_ARGS="mount_pitch:=0.1169 mount_roll:=-0.0105"      # desk rig: measured 6.7 deg down, -0.6 deg roll
-TWIN_ARGS="--twin-real-table 1.028"                         # desk rig: real table height in base_link
 # other model: MODEL=detection/yolo/egg_ball_ls2_yolov8s.pt scripts/start_all.sh real
 # license-free detector (D-FINE + onnxruntime, no ultralytics / yolo_ros): DETECTOR=free scripts/start_all.sh real
 #   (MODEL=<model.onnx> picks another free model)
@@ -39,7 +46,6 @@ detector() {  # detector real|sim: egg detection + egg X, Y, Z (egg/point, egg/p
     sleep 4
     ros image "ros2 run rqt_image_view rqt_image_view $IMG"
 }
-LOG=/tmp/meshari_egg
 mkdir -p "$LOG"
 PIDS=()
 

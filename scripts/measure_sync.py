@@ -13,6 +13,11 @@ Position: the sim egg vs the real detection of the same image. X, Y should match
 larger while the egg moves); Z differs by a constant on the desk rig (real table height != sim table), so the
 spread of the Z difference is reported, not its value.
 """
+
+# ======================== SETTINGS (defaults; the command-line options override them for one run) =======================
+SECONDS = 60               # how long to measure
+SAME_EGG_M = 0.10          # sim egg within this of a real egg = the same egg (the twin's TWIN_MATCH_M)
+# =========================================================================================================================
 import argparse
 import json
 import math
@@ -29,7 +34,7 @@ from sensor_msgs.msg import Image
 
 ROOT = Path(__file__).resolve().parent.parent
 ap = argparse.ArgumentParser()
-ap.add_argument("--seconds", type=float, default=60)
+ap.add_argument("--seconds", type=float, default=SECONDS)
 ap.add_argument("--prefix", default="", help="/sim for the sim-only mode")
 args = ap.parse_args()
 
@@ -73,7 +78,7 @@ class Sync(Node):
             for q in m.poses:
                 t = (q.position.x, q.position.y, q.position.z)
                 r = min(real, key=lambda r: math.dist(r[:2], t[:2]))
-                if math.dist(r[:2], t[:2]) <= 0.10:      # same egg (the twin's MATCH_M); others = eggs the twin
+                if math.dist(r[:2], t[:2]) <= SAME_EGG_M:      # same egg (the twin's MATCH_M); others = eggs the twin
                     self.err.append((math.dist(r[:2], t[:2]), t[2] - r[2]))   # still holds from earlier frames
                 else:
                     self.held += 1

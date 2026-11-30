@@ -11,6 +11,19 @@ Runs on the GPU with Isaac Sim's python (CUDA torch 2.7 + transformers 4.57 alre
 Data: the same image lists as the YOLO model egg_ball_ls (detection/data/egg_ball_ls2_train.txt / _val.txt):
 real D455 frames, Label Studio frames (x3), Isaac Sim eggs and balls. Classes 0 egg, 1 ball.
 """
+
+# ======================== SETTINGS (defaults; the command-line options override them for one run) =======================
+BASE = "ustc-community/dfine-small-coco"   # start weights (Apache-2.0, COCO pretrained)
+CLASSES = ["egg", "ball"]   # class 0, class 1 - same order as the YOLO labels
+SIZE = 640                  # images are resized to SIZE x SIZE
+EPOCHS = 40                 # passes over the training images (~100-120 s each on the RTX 5070)
+BATCH = 8                   # images per step
+LR = 2e-4                   # learning rate (the backbone gets LR / 10)
+WORKERS = 6                 # CPU processes loading images
+TRAIN_LIST = "egg_ball_ls2_train.txt"   # image lists in detection/data/ (same data as the YOLO model)
+VAL_LIST = "egg_ball_ls2_val.txt"
+MODEL_NAME = "dfine_s_egg_ball"         # -> free_detector/models/<MODEL_NAME>/
+# =========================================================================================================================
 import argparse
 import math
 import random
@@ -26,19 +39,16 @@ from transformers import DFineForObjectDetection
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "detection" / "data"
-BASE = "ustc-community/dfine-small-coco"
-CLASSES = ["egg", "ball"]
-SIZE = 640
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--train", default=str(DATA / "egg_ball_ls2_train.txt"))
-ap.add_argument("--val", default=str(DATA / "egg_ball_ls2_val.txt"))
+ap.add_argument("--train", default=str(DATA / TRAIN_LIST))
+ap.add_argument("--val", default=str(DATA / VAL_LIST))
 ap.add_argument("--base", default=BASE, help="Hugging Face id or folder of the start model")
-ap.add_argument("--epochs", type=int, default=40)
-ap.add_argument("--batch", type=int, default=8)
-ap.add_argument("--lr", type=float, default=2e-4)
-ap.add_argument("--workers", type=int, default=6)
-ap.add_argument("--name", default="dfine_s_egg_ball")
+ap.add_argument("--epochs", type=int, default=EPOCHS)
+ap.add_argument("--batch", type=int, default=BATCH)
+ap.add_argument("--lr", type=float, default=LR)
+ap.add_argument("--workers", type=int, default=WORKERS)
+ap.add_argument("--name", default=MODEL_NAME)
 args = ap.parse_args()
 OUT = Path(__file__).resolve().parent / "models" / args.name
 OUT.mkdir(parents=True, exist_ok=True)

@@ -31,9 +31,9 @@ developing.
 
 ### 3. Training grasp policies in Isaac Lab (sim-to-real)
 Because the sim camera uses the real D455 calibration and mount, a policy trained in Isaac Lab (reinforcement or
-imitation learning) sees the same image geometry as on the robot. The physics drop script (`isaac/drop_egg.py`:
-60 g egg, real friction and bounce) generates random egg poses for training; the twin then provides real egg
-positions as the policy's input on the real robot.
+imitation learning) sees the same image geometry as on the robot; the twin then provides real egg positions as
+the policy's input on the real robot. (For training, the sim egg has to become a physical object - mass,
+friction, collisions - that the gripper can touch.)
 
 ### 4. Sorting and selective picking
 The detector separates egg from ball (and can learn more classes from new Label Studio labels). Uses: pick only

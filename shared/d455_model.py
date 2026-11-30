@@ -12,5 +12,10 @@ camera_link pose in base_link (metres, radians; ROS roll-pitch-yaw, positive pit
 Used by ros2/d455.launch.py (static TF base_link -> camera_link). isaac/meshari_d455.py (--pitch-deg / --roll-deg)
 and detection/gen_egg_rgb.py (CAM_RPY) use the same numbers as defaults - keep them equal.
 """
-MOUNT_XYZ = (0.1781, -0.043, 1.153)
+
+# ======================== SETTINGS - camera position and tilt on the robot (metres, radians) =============================
+# measure the tilt with scripts/measure_mount.py; 1 deg = 0.0174533 rad
+MOUNT_XYZ = (0.0475, 0.0, 1.153)           # the camera's MIDDLE is right above the robot's centre (base_link 0, 0),
+                                           # raised to z = 1.153 m; +47.5 mm = its left lens, where depth starts
 MOUNT_RPY = (0.0, 0.2015855, -1.5707963)   # roll 0, pitch 11.55 deg down, yaw -90 deg -> looking along base_link -Y
+# =========================================================================================================================

@@ -16,14 +16,14 @@ the camera. The same pipeline runs on the **real camera** and on a **simulated D
                                                 │  /yolo/detections_3d
                                        ros2/egg_xyz.py  ─► prints X, Y, Z + distance, publishes /egg/point (best egg)
                                                 │            and /egg/points (all eggs)
-                                       isaac/egg_twin.py ─► Isaac Sim: one sim egg per real egg (digital twin)
+                                       isaac/meshari_d455.py --twin ─► Isaac Sim: one sim egg per real egg
                                                 │            and /twin/egg_poses (for the delay test)
 
  License-free alternative (no ultralytics / yolo_ros):  DETECTOR=free scripts/start_all.sh
    free_detector/egg_detect_node.py: D-FINE (Apache-2.0, ONNX + onnxruntime) + depth → the same /egg/point(s)
 ```
 
-Start everything with one command (`scripts/start_all.sh`) or the **Meshari Egg Detection (Task2)** desktop icon.
+Start everything with one command (`scripts/start_all.sh`) or the **Meshari2Camera** desktop icon.
 
 **Two folders** (`~/Desktop/camera/Camera1/`):
 
@@ -50,7 +50,7 @@ egg; the egg's height comes out within **~1 cm** of the table geometry.
 3. [Installation (once)](#installation-once)
 4. [Start everything with one command](#start-everything-with-one-command)
 5. [Running — real camera](#running--real-camera)
-6. [Running — Isaac Sim](#running--isaac-sim) (test egg, physics drop, digital twin)
+6. [Running — Isaac Sim](#running--isaac-sim) (test egg, digital twin)
 7. [Topics and messages](#topics-and-messages)
 8. [How each part works](#how-each-part-works)
 9. [The egg model: data and training](#the-egg-model-data-and-training) (incl. egg vs ping-pong ball)
@@ -79,11 +79,9 @@ Task2/   (= Camera_robot/ in git)
 │   └── egg_xyz.py                 eggs' X, Y, Z + distance, 20 cm–1 m range + size check, /egg/point + /egg/points
 ├── isaac/
 │   ├── isaac_ros2.sh              starts Isaac Sim / its python with the internal ROS 2 bridge
-│   ├── meshari_d455.py            builds "Isaac SIm/meshari_d455.usd": D455 in the torso slot + ROS 2 graph
-│   ├── add_test_egg.py            test table (20 cm below / 20 cm ahead of the camera) + real-size brown egg
-│   ├── drop_egg.py                same table + egg, dropped with real physics (60 g, friction, bounce)
-│   └── egg_twin.py                digital twin: one sim egg per egg the REAL camera sees (/egg/points), up to 6;
-│                                  publishes /twin/egg_poses (sim eggs + camera time stamp) for the delay test
+│   └── meshari_d455.py            ONE file for Isaac Sim, SETTINGS at the top: D455 in the torso slot + ROS 2 graph,
+│                                  test table + egg (--test-egg), digital twin (--twin,
+│                                  publishes /twin/egg_poses for the delay test)
 ├── detection/
 │   ├── record_egg_yolo.py         guided recording of real colour + depth frames (--set eggs | balls)
 │   ├── label_egg_yolo.py          automatic boxes for those recordings (class 0 egg, 1 ball) → YOLO dataset
@@ -184,7 +182,7 @@ For **Label Studio** (labelling): its own conda env, Python 3.12 (conda base is 
 conda create -y -n labelstudio python=3.12 && conda run -n labelstudio pip install label-studio "sentry-sdk<3"
 ```
 
-Every ROS terminal starts with `cd ~/Desktop/camera/Camera1/Camera_robot && source ./env.sh`.
+Every ROS terminal starts with `cd ~/Desktop/camera/Camera1/Task2 && source ./env.sh`.
 
 ---
 
@@ -197,8 +195,8 @@ scripts/start_all.sh sim        # Isaac Sim only (its D455 + test egg, yolo on /
 DETECTOR=free scripts/start_all.sh            # any mode with the license-free detector (free_detector/)
 MODEL=detection/yolo/<other>.pt scripts/start_all.sh real   # another model (DETECTOR=free: a model.onnx)
 ```
-Or double-click **Meshari Egg Detection (Task2)** on the Desktop (starts `Task2/scripts/start_all.sh twin`;
-the older **Meshari Egg Detection** icon starts the same from `Camera_robot/`; both also in the app menu; the first
+Or double-click **Meshari2Camera** on the Desktop (starts `Task2/scripts/start_all.sh twin`; also in the app
+menu; the first
 time: right-click → *Allow Launching*). The terminal window shows the eggs' positions; **close it (or Ctrl+C) to stop everything**.
 The default mode starts: real D455 (no RViz), yolo, `egg_xyz.py`, the image window and Isaac Sim with the egg twin. Logs: `/tmp/meshari_egg/*.log`. The desk-test-rig values
 (`MOUNT_ARGS`, `TWIN_ARGS`) are at the top of the script; on the robot set `MOUNT_ARGS=""` and
@@ -233,13 +231,12 @@ Move the egg in Isaac Sim (`/World/TestEgg`, gizmo) and watch the numbers follow
 | Option | Scene |
 |---|---|
 | `--test-egg` | test table + one egg lying still |
-| `--drop-egg` | the egg falls onto the table with real physics; the detector picks it up once it lands |
 | `--twin` | **digital twin**: one sim egg per egg the REAL camera sees (needs the real pipeline running) |
 | `--twin-real-table 1.028` | twin height: z of the real table in `base_link` (desk rig: 1.028 m) |
 | `--twin-real-z` | twin uses the real Z as is (camera on the robot, real table = sim table) |
  Or open the GUI with
-`isaac/isaac_ros2.sh`, load `Isaac SIm/meshari_d455.usd`, press Play, and run `isaac/add_test_egg.py` from
-Window → Script Editor. **Always start Isaac Sim through `isaac/isaac_ros2.sh`** (it sets the ROS 2 bridge up).
+`isaac/isaac_ros2.sh`, load `Isaac SIm/meshari_d455.usd`, press Play (the test table + egg come with
+`--test-egg`). **Always start Isaac Sim through `isaac/isaac_ros2.sh`** (it sets the ROS 2 bridge up).
 Real and sim can run at the same time (different namespaces); then skip `camera:=false` — the real launch already
 publishes the TFs.
 
@@ -318,28 +315,31 @@ Opens `Isaac SIm/meshari 1.usd` (unchanged) and saves `meshari_d455.usd` with:
 * an OmniGraph (`/World/D455_ROS2`) that on Play publishes depth, point cloud, colour, colour info and
   **depth rendered by the colour camera = aligned depth**, under `/sim/camera/camera/...` with the real frame ids;
 * floor + dome light if missing; writes `config/sim_color_extrinsics.json` (camera_link → colour camera).
-Options: `--run` (publish after building), `--headless`, `--test-egg`, `--drop-egg`, `--twin`, `--twin-real-table`,
+Options: `--run` (publish after building), `--headless`, `--test-egg`, `--twin`, `--twin-real-table`,
 `--twin-real-z`, `--ns`, `--out`, `--pitch-deg`, `--roll-deg`.
 
-### `isaac/add_test_egg.py`
-Adds a table (top 20 cm below the camera, near edge 20 cm ahead of it, dark material) and a **57 × 44 mm** brown
-egg lying on it (`EGG_X`, `EGG_Y`, `EGG_YAW_DEG`). Run from the Script Editor or via `--test-egg`.
+**Settings at the top of the file** (change them there; `--pitch-deg`, `--roll-deg`, `--twin-real-table`, `--ns`
+override them for one run):
 
-### `isaac/drop_egg.py`
-Builds the table + egg with `add_test_egg.py`, then makes them physical: the egg is a rigid body of **60 g** with a
-convex-hull collider of the 57 × 44 mm mesh, continuous collision detection, friction 0.6 / 0.5 and restitution 0.15
-(an egg barely bounces), angular damping 0.3; the table is a static collider. The egg starts `DROP_HEIGHT` (15 cm)
-above the table with a random tilt, push and spin (`RANDOM_POSE`, `SEED` for a repeatable drop). Tested: it lands
-in about 0.3 s, rolls a few cm and rests on its side, centre ~2 cm above the table. Use `--run --drop-egg`, or in
-the GUI: stop the simulation, run it from the Script Editor, press Play (run again, stopped, for a new drop).
+| Group | Settings |
+|---|---|
+| camera mount | `CAMERA_PITCH_DEG` 11.55, `CAMERA_ROLL_DEG` 0, `CAMERA_SLOT_XYZ` |
+| table | `TABLE_BELOW_CAMERA` 0.20, `TABLE_AHEAD_OF_CAMERA` 0.20, `TABLE_WIDTH` 1.10, `TABLE_DEPTH` 0.60, `TABLE_THICKNESS`, `TABLE_CENTER_X`, `TABLE_COLOR` |
+| egg | `EGG_LENGTH` 0.057, `EGG_WIDTH` 0.044, `EGG_X`, `EGG_Y`, `EGG_YAW_DEG`, `EGG_COLOR` |
+| twin | `TWIN_TOPIC`, `TWIN_MAX_EGGS` 6, `TWIN_HIDE_AFTER_S` 1.0, `TWIN_MATCH_M` 0.10, `TWIN_SMOOTH` 0.4, `TWIN_REAL_TABLE_Z` 0.992 |
+| ROS 2 | `ROS_NAMESPACE` sim/camera/camera |
 
-### `isaac/egg_twin.py` (digital twin)
-`isaac/isaac_ros2.sh isaac/meshari_d455.py --run --twin`, with the real pipeline running, gives **every egg the real
-D455 sees** an egg in Isaac Sim at the same place (`/egg/points` = all accepted eggs from `egg_xyz.py`, `base_link` =
-Isaac's world, ~10–12 Hz with the CPU detector). Up to 6 eggs; each sim egg stays paired with the same real egg (nearest position, 10 cm),
-smoothed, and is hidden 1 s after its real egg disappears. Height = sim table + the egg's height above the real
-table, so a lifted egg rises: `--twin-real-table <z>` sets the real table's height in `base_link` (desk test rig:
-lying eggs read Z ≈ 1.050 → `1.028`); `--twin-real-z` uses the real Z as is (camera on the robot, same table).
+**Test table + egg** (`--test-egg`): table top `TABLE_BELOW_CAMERA` below the camera, near edge
+`TABLE_AHEAD_OF_CAMERA` ahead of it, dark material; a brown egg exactly `EGG_LENGTH × EGG_WIDTH` (57 × 44 mm) lying
+on it at `EGG_X`, `EGG_Y`.
+
+
+**Digital twin** (`--twin`), with the real pipeline running: **every egg the real D455 sees** (`/egg/points`)
+gets an egg in Isaac Sim at the same place (`base_link` = Isaac's world, ~10–12 Hz with the CPU detector). Up to 6
+eggs; each sim egg stays paired with the same real egg (nearest, 10 cm), smoothed, hidden 1 s after its real egg
+disappears. Height = sim table + the egg's height above the real table, so a lifted egg rises:
+`--twin-real-table <z>` = the real table's height in `base_link` (desk rig `1.028`); `--twin-real-z` uses the real
+Z as is (camera on the robot, same table). Publishes `/twin/egg_poses` (sim eggs + camera time stamp).
 
 ### `isaac/isaac_ros2.sh`, `env.sh`
 Isaac Sim (Python 3.11) must not see the system ROS (Python 3.10) or conda: `isaac_ros2.sh` strips both, sets
@@ -550,8 +550,8 @@ Full text: [`Documentation/applications_grasping.md`](Documentation/applications
 1. **Pick-and-place of eggs** — `/egg/point` in `base_link` → arm IK (MoveIt 2) → soft gripper.
 2. **Grasp rehearsal in the digital twin** — run the planned grasp on the simulated meshari with the real egg
    positions first; send only collision-free, reachable plans to the real arms.
-3. **Grasp policies in Isaac Lab (sim-to-real)** — the sim camera has the real calibration and mount; physics eggs
-   (`drop_egg.py`) give random training scenes; the twin gives real egg positions at run time.
+3. **Grasp policies in Isaac Lab (sim-to-real)** — the sim camera has the real calibration and mount, so a
+   policy trained in simulation sees the real image geometry; the twin gives real egg positions at run time.
 4. **Sorting / selective picking** — egg vs ball today; more classes (cracked, size, colour) with more labels.
 5. **Two arms, several eggs** — `/egg/points` + stable ids: each arm takes the eggs on its side.
 6. **Grasp verification** — the measured egg height rises with the gripper; no rise = failed grasp → retry.
@@ -568,7 +568,7 @@ practical tests, document, and identify applications for manipulation and graspi
 
 | Part | Done | Evidence | Open |
 |---|---|---|---|
-| Egg model D455 → ROS 2 → Isaac Sim | ✅ | `egg_twin.py`, `start_all.sh` (twin), up to 6 eggs | egg mesh is real-size, not a scan of the egg |
+| Egg model D455 → ROS 2 → Isaac Sim | ✅ | `meshari_d455.py --twin`, `start_all.sh` (twin), up to 6 eggs | egg mesh is real-size, not a scan of the egg |
 | Real-time communication | ✅ | ~156 ms camera → Isaac Sim, ~12 Hz | GPU inference for > 25 Hz |
 | Object representation | ✅ (partly) | 57 × 44 mm egg, brown material, height above table, lift visible | egg orientation not transferred |
 | Spatial positioning | ✅ (ruler test pending) | TF `base_link`, tilt measured from the table (`measure_mount.py`), sim within 1.3 cm | ruler test, update tilt (camera moved), mount on the real robot |

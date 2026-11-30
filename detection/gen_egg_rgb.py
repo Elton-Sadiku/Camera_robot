@@ -10,6 +10,35 @@ colour and camera mount (+-1 cm, +-1 deg) are randomised every frame. The colour
 calibration (meshari_d455.py, config/d455_color_intrinsics.json: 640x480, fx 385.7), so an egg has the same size
 in pixels as on the real camera. Each label is checked: box width ~ fx * egg size / distance.
 """
+
+# ======================== SETTINGS - change values here (metres, degrees; world = base_link: X left, -Y forward, Z up) ==
+FRAMES = 3000                       # images to render (--frames overrides)
+# camera: keep equal to isaac/meshari_d455.py / shared/d455_model.py
+CAM_POS = (0.1306, -0.043, 1.153)   # D455 front glass in the torso slot
+CAM_RPY = (0.0, 11.55, -90.0)       # roll, pitch (down +), yaw in degrees
+CAM_JITTER_M, CAM_JITTER_DEG = 0.01, 1.0   # random mount error per frame (+-)
+# table (as on the robot: top 20 cm below, near edge 20 cm in front of the camera)
+TABLE_BELOW, TABLE_AHEAD = 0.20, 0.20
+TABLE_JITTER_BELOW, TABLE_JITTER_AHEAD = 0.01, 0.02   # +- per frame
+TABLE_DEPTH_RANGE = (0.6, 0.9)      # front-to-back size, random per frame
+TABLE_WIDTH_RANGE = (1.0, 1.5)      # left-right size, random per frame
+# egg: a real hen egg
+EGG_L, EGG_D = 0.057, 0.044         # length 57 mm, width 44 mm
+EGG_SIZE_VARIATION = 0.05           # +- 5 % (real eggs vary)
+EGGS_PER_FRAME = [1, 1, 1, 2, 2, 3]  # picked at random
+NO_EGG_SHARE = 0.10                 # share of frames without any egg
+EGG_POSES = (0.60, 0.25, 0.15)      # share lying / standing / tilted
+# balls (--balls): ping-pong 40 mm, golf 43 mm, labelled class 1 "ball"
+BALL_RADIUS_RANGE = (0.019, 0.0225)
+BALLS_PER_FRAME = [0, 1, 1, 2, 3]
+BALL_ON_HOLDER_SHARE = 0.40         # share of balls on a small holder
+# where the arms reach (meshari 1.usd): most eggs are put there
+ROBOT_X = 0.13                      # robot centre line
+REACH_FWD = 0.45                    # palm reaches ~0.43-0.45 m ahead at this table height
+REACH_X = (-0.20, 0.45)
+REACH_SHARE = 0.70                  # share of eggs inside the reach zone (rest anywhere on the table)
+MAX_DISTRACTORS = 6                 # non-egg objects per frame (0..6)
+# =========================================================================================================================
 import argparse
 import math
 import random
@@ -19,7 +48,7 @@ ROOT = Path(__file__).resolve().parent.parent
 ap = argparse.ArgumentParser()
 ap.add_argument("--usd", default=str(ROOT / "Isaac SIm" / "meshari_d455.usd"))
 ap.add_argument("--out", default=str(ROOT / "detection" / "data" / "yolo_egg_sim"))
-ap.add_argument("--frames", type=int, default=3000)
+ap.add_argument("--frames", type=int, default=FRAMES)
 ap.add_argument("--seed", type=int, default=0)
 ap.add_argument("--preview", type=int, default=24)
 ap.add_argument("--balls", action="store_true",
@@ -42,12 +71,6 @@ from pxr import Gf, Sdf, Usd, UsdGeom, UsdLux, UsdShade  # noqa: E402
 CAL = json.loads((ROOT / "config" / "d455_color_intrinsics.json").read_text())
 W, H = CAL["width"], CAL["height"]
 CAM_LINK = "/World/Sim/base_link/camera_link"
-CAM_POS, CAM_RPY = (0.1306, -0.043, 1.153), (0.0, 11.55, -90.0)   # as built by isaac/meshari_d455.py (measured pitch, no roll)
-ROBOT_X = 0.13                       # robot centre line; forward is -Y
-TABLE_BELOW, TABLE_AHEAD = 0.20, 0.20  # table top below / near edge ahead of the camera
-REACH_FWD = 0.45                     # palm reaches ~0.43-0.45 m ahead at this table height (meshari 1.usd)
-REACH_X = (-0.20, 0.45)
-EGG_L, EGG_D = 0.057, 0.044          # real hen egg
 rng = random.Random(args.seed)
 
 omni.usd.get_context().open_stage(args.usd)
@@ -174,10 +197,10 @@ EGG_COLOURS = [lambda: (rng.uniform(.50, .75), rng.uniform(.28, .45), rng.unifor
 def randomize():
     j = lambda s: rng.uniform(-s, s)  # noqa: E731
     cam = (CAM_POS[0] + j(.01), CAM_POS[1] + j(.01), CAM_POS[2] + j(.01))
-    set_xf(cam_link, cam, (CAM_RPY[0] + j(1.0), CAM_RPY[1] + j(1.0), CAM_RPY[2] + j(1.0)))
-    ttop = CAM_POS[2] - TABLE_BELOW + j(0.01)
-    near = CAM_POS[1] - TABLE_AHEAD + j(0.02)
-    depth, width = rng.uniform(0.6, 0.9), rng.uniform(1.0, 1.5)
+    set_xf(cam_link, cam, (CAM_RPY[0] + j(CAM_JITTER_DEG), CAM_RPY[1] + j(CAM_JITTER_DEG), CAM_RPY[2] + j(CAM_JITTER_DEG)))
+    ttop = CAM_POS[2] - TABLE_BELOW + j(TABLE_JITTER_BELOW)
+    near = CAM_POS[1] - TABLE_AHEAD + j(TABLE_JITTER_AHEAD)
+    depth, width = rng.uniform(*TABLE_DEPTH_RANGE), rng.uniform(*TABLE_WIDTH_RANGE)
     cx, cy = ROBOT_X + j(0.08), near - depth / 2
     set_xf(top.GetPrim(), (cx, cy, ttop - 0.015), (0, 0, j(3)), (width, depth, 0.03))
     set_xf(leg.GetPrim(), (cx, cy, (ttop - 0.03) / 2), (0, 0, 0), (0.06, 0.06, ttop - 0.03))
@@ -208,20 +231,20 @@ def randomize():
                 return x, y
         return None
 
-    n_egg = 0 if rng.random() < 0.10 else rng.choice([1, 1, 1, 2, 2, 3])
+    n_egg = 0 if rng.random() < NO_EGG_SHARE else rng.choice(EGGS_PER_FRAME)
     for k, (e, m) in enumerate(eggs):
         xy = None
         if k < n_egg:
-            far = rng.random() < 0.3      # 70 % in the reachable zone, 30 % anywhere on the table (far views)
+            far = rng.random() >= REACH_SHARE   # most in the reachable zone, the rest anywhere on the table
             area = (max(x_lo, REACH_X[0]), min(x_hi, REACH_X[1]), CAM_POS[1] - REACH_FWD, y_hi) if not far else \
                    (x_lo, x_hi, y_lo, y_hi)
             xy = spot(0.035, area)
         if xy:
-            s = rng.uniform(0.95, 1.05)                     # real egg sizes vary ~ +-5 %
+            s = rng.uniform(1 - EGG_SIZE_VARIATION, 1 + EGG_SIZE_VARIATION)   # real egg sizes vary
             pose = rng.random()
-            if pose < 0.6:      # lying on its side
+            if pose < EGG_POSES[0]:      # lying on its side
                 z, rpy = zt + EGG_D / 2 * s * 0.97, (90, 0, rng.uniform(-180, 180))
-            elif pose < 0.85:   # standing (blunt end up or down)
+            elif pose < EGG_POSES[0] + EGG_POSES[1]:   # standing (blunt end up or down)
                 z, rpy = zt + EGG_L / 2 * s, (rng.choice([0, 180]), 0, rng.uniform(-180, 180))
             else:               # tilted (leaning on something / in a holder)
                 t = rng.uniform(20, 60)
@@ -230,13 +253,13 @@ def randomize():
             set_xf(e, (xy[0], xy[1], z), rpy, (s, s, s))
             paint(m, rng.choice(EGG_COLOURS)(), rng.uniform(.35, .8))
         show(e, bool(xy))
-    n_ball = rng.choice([0, 1, 1, 2, 3]) if args.balls else 0
+    n_ball = rng.choice(BALLS_PER_FRAME) if args.balls else 0
     for k, (b, bm, hold, hm) in enumerate(balls):
         near = (max(x_lo, REACH_X[0]), min(x_hi, REACH_X[1]), CAM_POS[1] - REACH_FWD, y_hi)   # where the eggs are
         xy = spot(0.03, near if rng.random() < 0.6 else (x_lo, x_hi, y_lo, y_hi)) if k < n_ball else None
-        on_holder = bool(xy) and rng.random() < 0.4
+        on_holder = bool(xy) and rng.random() < BALL_ON_HOLDER_SHARE
         if xy:
-            rad = rng.uniform(0.019, 0.0225)                       # ping-pong 40 mm, golf 43 mm
+            rad = rng.uniform(*BALL_RADIUS_RANGE)                  # ping-pong 40 mm, golf 43 mm
             hz = rng.uniform(0.01, 0.025) if on_holder else 0.0
             if on_holder:
                 set_xf(hold, (xy[0], xy[1], zt + hz / 2), (0, 0, 0), (rad * rng.uniform(0.9, 1.3),) * 2 + (hz,))
@@ -247,7 +270,7 @@ def randomize():
         show(hold, on_holder)
     for _, p, _m in pool:
         show(p, False)
-    for kind, p, m in rng.sample(pool, rng.randint(0, 6)):
+    for kind, p, m in rng.sample(pool, rng.randint(0, MAX_DISTRACTORS)):
         if kind == "cube":
             a, b, c = rng.uniform(.03, .15), rng.uniform(.03, .15), rng.uniform(.02, .12)
             r, sc, z, rpy = max(a, b) * .7, (a, b, c), zt + c / 2, (0, 0, rng.uniform(0, 90))

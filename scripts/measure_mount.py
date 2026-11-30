@@ -12,6 +12,16 @@ sees up as (0, -1, 0) in the optical frame (x right, y down, z forward); a camer
 Check: put the result into the launch (mount_pitch / mount_roll) - a lying egg's Z should then not change when it is
 moved around the table.
 """
+
+# ======================== SETTINGS (defaults; the command-line options override them for one run) =======================
+DEPTH_TOPIC = "/camera/camera/aligned_depth_to_color"   # real camera (driver running)
+FRAMES = 15                # depth frames averaged (median)
+TABLE_IMAGE_PART = 0.4     # use the image below this height (0.4 = lower 60 %, where the table is)
+DEPTH_RANGE_M = (0.15, 2.0)  # depth values used
+RANSAC_ROUNDS = 400        # plane fit tries
+PLANE_TOLERANCE_M = 0.005  # a point within 5 mm of the plane belongs to the table
+MIN_TABLE_POINTS = 500
+# =========================================================================================================================
 import json
 import math
 import time
@@ -26,7 +36,7 @@ from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import CameraInfo, Image
 
 ROOT = Path(__file__).resolve().parent.parent
-TOPIC = "/camera/camera/aligned_depth_to_color"
+TOPIC = DEPTH_TOPIC
 
 
 class Grab(Node):
@@ -47,7 +57,7 @@ class Grab(Node):
 rclpy.init()
 n = Grab()
 t0 = time.time()
-while (len(n.frames) < 15 or n.k is None) and time.time() - t0 < 15:
+while (len(n.frames) < FRAMES or n.k is None) and time.time() - t0 < 15:
     rclpy.spin_once(n, timeout_sec=0.1)
 if len(n.frames) < 5 or n.k is None:
     raise SystemExit(f"no depth on {TOPIC} - start the camera first (scripts/start_all.sh real)")
@@ -56,22 +66,22 @@ stack[stack <= 0] = np.nan
 depth = np.nanmedian(stack, axis=0)                       # median of the frames: less noise, no holes
 h, w = depth.shape
 fx, fy, cx, cy = n.k[0, 0], n.k[1, 1], n.k[0, 2], n.k[1, 2]
-v, u = np.mgrid[int(0.4 * h):h:2, 0:w:2]                  # lower 60 % of the image, every 2nd pixel
+v, u = np.mgrid[int(TABLE_IMAGE_PART * h):h:2, 0:w:2]                  # lower 60 % of the image, every 2nd pixel
 z = depth[v, u]
-ok = np.isfinite(z) & (z > 0.15) & (z < 2.0)
+ok = np.isfinite(z) & (z > DEPTH_RANGE_M[0]) & (z < DEPTH_RANGE_M[1])
 P = np.stack([(u[ok] - cx) / fx * z[ok], (v[ok] - cy) / fy * z[ok], z[ok]], 1)
-if len(P) < 500:
+if len(P) < MIN_TABLE_POINTS:
     raise SystemExit("too few depth points on the table")
 
 rng = np.random.default_rng(0)
 best, best_in = None, None
-for _ in range(400):                                        # RANSAC plane, 5 mm tolerance
+for _ in range(RANSAC_ROUNDS):                                        # RANSAC plane, 5 mm tolerance
     a, b, c = P[rng.choice(len(P), 3, replace=False)]
     nrm = np.cross(b - a, c - a)
     if np.linalg.norm(nrm) < 1e-9:
         continue
     nrm /= np.linalg.norm(nrm)
-    inl = np.abs((P - a) @ nrm) < 0.005
+    inl = np.abs((P - a) @ nrm) < PLANE_TOLERANCE_M
     if best_in is None or inl.sum() > best_in.sum():
         best, best_in = nrm, inl
 Q = P[best_in]                                              # refine on the inliers (least squares)

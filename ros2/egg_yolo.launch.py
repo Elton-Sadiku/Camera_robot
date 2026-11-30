@@ -18,6 +18,12 @@ Outputs (namespace /yolo for real, /sim/yolo for sim):
   dgb_bb_markers  visualization_msgs/MarkerArray   3D boxes for RViz
 ros2/egg_xyz.py prints the eggs' X, Y, Z and distance and publishes egg/point (PointStamped).
 """
+
+# ======================== SETTINGS (defaults; one start can override them: ros2 launch ... name:=value) ====================
+MODEL_FILE = "egg_ball_ls_yolov8s.pt"   # in detection/yolo/
+THRESHOLD = "0.2"         # boxes passed to the tracker; it starts an object only at 0.5 (config/egg_bytetrack.yaml)
+DEVICE = "cpu"            # cpu, or cuda:0 if ROS's python has a CUDA torch
+# ===========================================================================================================================
 from pathlib import Path
 
 from ament_index_python.packages import get_package_share_directory
@@ -29,9 +35,9 @@ from launch.substitutions import LaunchConfiguration as L
 ROOT = Path(__file__).resolve().parent.parent
 SOURCES = {  # colour image, depth aligned to it, its camera_info, depth units per metre, yolo namespace, threshold
     "real": ("/camera/camera/color/image_raw", "/camera/camera/aligned_depth_to_color/image_raw",
-             "/camera/camera/aligned_depth_to_color/camera_info", "1000", "yolo", "0.2"),      # 16UC1 millimetres
+             "/camera/camera/aligned_depth_to_color/camera_info", "1000", "yolo", THRESHOLD),      # 16UC1 millimetres
     "sim": ("/sim/camera/camera/color/image_raw", "/sim/camera/camera/aligned_depth_to_color/image_raw",
-            "/sim/camera/camera/aligned_depth_to_color/camera_info", "1", "sim/yolo", "0.2"),  # 32FC1 metres
+            "/sim/camera/camera/aligned_depth_to_color/camera_info", "1", "sim/yolo", THRESHOLD),  # 32FC1 metres
 }
 # (0.5 for the trained egg model. Old notes, zero-shot yolov8s-worldv2 + "egg"): a real brown egg scores 0.02 (standing upright) to 0.85,
 # the rendered sim egg only ~0.013 (clean CG looks less like the web photos it learned from); other objects in
@@ -60,9 +66,9 @@ def yolo(context):
 def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument("source", default_value="real", description="real or sim"),
-        DeclareLaunchArgument("model", default_value=str(ROOT / "detection" / "yolo" / "egg_ball_ls_yolov8s.pt")),
+        DeclareLaunchArgument("model", default_value=str(ROOT / "detection" / "yolo" / MODEL_FILE)),
         DeclareLaunchArgument("model_type", default_value="YOLO"),
-        DeclareLaunchArgument("device", default_value="cpu", description="cpu (ROS python has CPU torch) or cuda:0"),
+        DeclareLaunchArgument("device", default_value=DEVICE, description="cpu (ROS python has CPU torch) or cuda:0"),
         DeclareLaunchArgument("threshold", default_value="auto", description="auto = 0.2: boxes for the tracker, which starts objects only at >= 0.5 (config/egg_bytetrack.yaml)"),
         DeclareLaunchArgument("target_frame", default_value="base_link"),
         OpaqueFunction(function=yolo),
