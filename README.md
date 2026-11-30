@@ -568,14 +568,16 @@ practical tests, document, and identify applications for manipulation and graspi
 
 | Part | Done | Evidence | Open |
 |---|---|---|---|
-| Egg model D455 → ROS 2 → Isaac Sim | ✅ | `meshari_d455.py --twin`, `start_all.sh` (twin), up to 6 eggs | egg mesh is real-size, not a scan of the egg |
+| Egg model D455 → ROS 2 → Isaac Sim | ⚠️ works, to improve | `meshari_d455.py --twin`, `start_all.sh` (twin), up to 6 eggs | **detection not yet reliable in every frame** (hand over the egg, image edge, egg on the ball holder, score near 0.5): more varied images + retraining; egg mesh is real-size, not a scan |
 | Real-time communication | ✅ | ~156 ms camera → Isaac Sim, ~12 Hz | GPU inference for > 25 Hz |
 | Object representation | ✅ (partly) | 57 × 44 mm egg, brown material, height above table, lift visible | egg orientation not transferred |
-| Spatial positioning | ✅ (ruler test pending) | TF `base_link`, tilt measured from the table (`measure_mount.py`), sim within 1.3 cm | ruler test, update tilt (camera moved), mount on the real robot |
+| Spatial positioning | ⚠️ works, to improve | tilt measured from the table (11.75°, `measure_mount.py`); tape 30 cm → 29.9 cm, 45 cm → 44.3 cm (`egg_ends.py`); camera above the robot centre | **errors up to 7 mm, target < 5 mm**: more positions (60 cm, left/right, full ruler test), egg-centre correction, marker calibration; mount on the real robot |
 | Synchronisation | ✅ | image time stamps through the chain, sim egg = real egg (< 0.5 cm, 95 %) | — |
 | Validation / practical tests | ✅ | detection tests (real, sim, ball), delay test, live demo video; ruler test script ready | ruler measurement |
 | Documentation | ✅ | this README, `free_detector/README.md`, team report PDF, photos | — |
 | Applications for grasping | ✅ | section above + `Documentation/applications_grasping.md` | — |
+
+The integration works end to end; **detection reliability and position accuracy still need work** before the robot relies on them for grasping (report: `Documentation/Task2_Completion_Report.pdf`).
 
 ---
 
