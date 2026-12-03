@@ -405,23 +405,21 @@ Detection (`egg_xyz.py`): `MIN_SCORE = 0.70`, `SAME_OBJECT_M = 0.03`.
 
 ---
 
-## 13. Known limits and next steps
+## 13. Known limits and next steps (state 3 December 2026)
 
-* **Simulation only** - the real arm is not driven. For the real robot: the real joint controller, the real table
-  height (`TABLE_TOP`, `TWIN_REAL_TABLE_Z = None`), and the camera mount measured on the robot.
-* **Detection is the weak point** - a real egg in an unusual place (high up, light from behind) scores like a
-  ping-pong ball (~0.77). The real fix: **record and label** eggs in those situations and balls next to them
-  (Label Studio) and **retrain** (Task2 README, "New labelled data").
-* **Detection position error** - yolo's 3D point can be 1–2 cm too close to the camera; positions up to ~7 mm off.
-  In the sim the finger hits the twin exactly; on a real robot this error goes straight into the touch.
-* **The finger cannot point straight down** (wrist range), so the touch is always at a slant.
-* **No grasping yet** - for that: real axes for the finger joints (several are empty), physics on the egg (mass,
-  collider, friction) and on the table, masses for the zero-mass links (the `setMassSpaceInertiaTensor` warnings),
-  and a grasp pose with the palm above the egg.
-* **Egg moved during a motion** - the position is locked for the whole motion; the arm only notices at the next
-  look (or holds if the egg vanishes). Following a moving egg continuously would be the next step.
-* **Two pipelines at once** give every egg twice - always stop the old run first.
-* `Meshari2arm.usd` points to the scripts by their full paths on this computer.
+* **The real arm is not driven yet** - the simulation picks the egg; the real motors are only read
+  (`Read_acuator/`). For the real robot: a motor controller with limits inside the motors, a hardware emergency stop,
+  the real table height (`TABLE_TOP`, `TWIN_REAL_TABLE_Z = None`) and the camera tilt measured on the robot.
+* **Grip:** about 1 pick in 5 still slips (section 23); the finger force is an assumption (`FINGER_TRANSMISSION`).
+* **Real motors vs the simulation:** the real arm has RS03 (Blade, Shoulder), RS02 (Biceps), RS00 (Elbow, Forearm)
+  and SCS0009 servos on the wrists; the simulation still uses RS02 on Elbow / Forearm and RS00 on the wrists
+  (`JOINT_MOTOR`). The **SCS0009 is too weak for the wrist** (section 24).
+* **Reach:** the far row of the table (y = -0.48) and the middle zone near (0.04, -0.36) cannot be pinched by either
+  arm; re-planning from the middle of a motion still fails in some poses (the arm then goes on or waits).
+* **Camera:** tested on the desk rig; its tilt looks slightly off (egg centre ~3 cm low at 56 cm) - measure with
+  `scripts/measure_mount.py` / `measure_accuracy.py`, then `RIG=robot`.
+* **Axis convention:** base_link forward = -Y (ROS REP-103 says +X) - consistent here, different from the standard.
+* **Two pipelines at once** give every egg twice - always stop the old run (camera window too) first.
 
 ---
 
@@ -748,5 +746,69 @@ Found: at 41 cm from the camera the egg centre comes out at z 1.036 (an egg on t
 at 56 cm at z 1.00 (~3 cm too low): the desk rig's camera tilt is probably slightly off. Measure with a ruler:
 `source ./env.sh && python3 scripts/measure_accuracy.py`.
 Not changed: the axis convention (base_link forward = -Y; ROS REP-103 says +X) - that needs the robot model and the
-planners changed together. GPU: YOLO already runs on the GPU; the free detector on the CPU (~100 ms / image, the same
-camera -> Isaac Sim delay, ~155 ms).
+planners changed together. (The free detector now also runs on the GPU - section 23.)
+
+## 23. Robot in the repository, one egg, following, gentle grip, GPU detection (3 December 2026)
+
+**Where the project lives now:** the git repository `~/Desktop/camera/Camera1/Task2` (GitHub
+`Elton-Sadiku/Camera_robot`, branches `task2` and `main`). The robot is its folder `Meshari2arm/`, the camera side is
+the rest. Run: `cd Meshari2arm && ./run_robot.sh`. The other copies (`~/Desktop/Mesharimovmentarm`,
+`~/Documents/Meshari2main`, `~/Documents/Meshari2_camera_fixes`) are archives.
+* All paths point into the repository: `run_robot.sh` / the brain use the camera side one level up,
+  `scripts/start_all.sh` starts `Meshari2arm/touch_egg.py`.
+* `open_in_isaac.py` sets the scene's two scripts (`/World omni:scripting:scripts`) to its own folder before opening
+  (saved once) - so the folder can be moved or copied to another PC.
+* **Not in git** (too big / not ours): `Meshari2arm/Meshari2arm_O6.usd` (279 MB), `Meshari2arm/LinkerO6/`, the
+  detector weights `free_detector/models/` (+ `detection/yolo/*.pt`). They come with a GitHub Release zip.
+
+**One egg (camera side, `free_detector/egg_detect_node.py`):** with one egg on the table only the "egg" box with the
+highest average score is sent (`ONE_EGG`, `SCORE_AVG` 0.4, `BEST_HOLD_S` 0.5 s, `SWITCH_MARGIN` 0.05); look-alikes the
+model also calls egg are drawn grey as "not egg". Before, the arm switched between the egg and a look-alike 6 cm away.
+
+**Following an egg moved during the reach** (`touch_egg.py`, `pick_planner.py`):
+* an egg seen up to 20 cm away is followed (`LOST_RADIUS` 0.20); once the hand is above the egg (it hides it from the
+  camera, readings jump ~3 cm) only a move > 5 cm counts (`RETARGET_HIDDEN_RADIUS`);
+* a spot a re-plan already failed for is not tried again every frame (the arm goes on);
+* re-plans on the move use the fast planner (`plan_pick_new`, no direction probes); a hand already open for the pinch
+  stays open; from a low pose the arm first rejoins the safe rise, over the table it first lifts straight up.
+
+**Put-down learns from the result** (`_learn_put_bias`, `PUT_BIAS_GAIN` 0.6, `PUT_BIAS_MAX_DEG` 30): each time the
+put-back egg lies there again, its direction is compared with its first one and the next put-down aims against part of
+the error. Before, the direction walked away (112 -> 118 -> 126 deg) until the hand could not pinch it; now it stays
+within about +-12 deg.
+
+**Gentle lift** (`PICK_LIFT_S` 1.2 s): the lift and the put-down with the egg in the hand take at least 1.2 s (the same
+minimum-jerk move, ~16x less acceleration). Lifted in ~0.3 s, the hand rose 23 mm while the egg rose 9 mm and fell
+out (the grasp before the lift was identical in held and slipped tries).
+Test (headless Isaac, 3 spots, ~8 cycles each): **21 of 26 picks held** (before 10 of 17; the fresh egg at
+(-0.067, -0.404) that slipped 4x in a row now holds the first time).
+
+**Egg detection on the GPU** (camera side): the D-FINE weights (`model.safetensors`) run with PyTorch on the RTX 5070,
+**~27 egg positions per second** (CPU: ~10), identical detections on the 215 validation images. Packages for it in
+`~/egg_free_pkgs_gpu` (no change to the system Python); without them / a GPU the detector uses the CPU.
+
+**Live with the real D455** (robot from the repository): 3 of 3 picks held (74, 74, 76 mm), including the put-back
+egg picked as it lay and an egg moved to a new spot; the look-alike was ignored 61 times. With GPU detection: the
+arm locked onto the egg at once; one grasp slipped, the next held 75 mm.
+
+## 24. Real motors and power (one arm)
+
+| Joint | Motor | Supply, rated | Supply, short peak |
+|---|---|---|---|
+| Blade, Shoulder | 2x RobStride RS03 (48 V, 20 / 60 N m) | 2x 10.4 A | 2x 37 A |
+| Biceps | RobStride RS02 (48 V, 6 / 17 N m) | 6.1 A | 20 A |
+| Elbow, Forearm | 2x RobStride RS00 (48 V, 5 / 14 N m) | 2x 4.1 A | 2x 13.4 A |
+| Wrist_lr, Wrist | 2x Feetech SCS0009 (6 V, 0.07 / 0.23 N m) | 0.3 A | 2 A |
+| Hand | 5x Feetech SCS0009 (6 V) | 0.75 A | 5 A |
+
+Supply current = at most 0.87 x the datasheet's phase current (only at full torque and full speed together). Real use
+(slow moves, at most a book of ~1 kg in the hand): ~100-300 W per arm, short bursts 500-700 W.
+**Recommended:** 48 V >= 20 A (~1000 W) per arm (e.g. Mean Well RSP-1000-48; both arms RSP-2000-48 or two of them),
+6 V >= 10 A per arm for the servos (separate supply or 48 -> 6 V converter), a braking resistor / large capacitor for
+the motors' braking energy, a fuse per motor, an emergency stop that cuts the 48 V.
+
+**Wrist:** the O6 hand weighs 0.37 kg; its centre is 175 mm from the Wrist_lr axis and 93 mm from the Wrist axis.
+Holding the hand alone needs ~0.74 / 0.39 N m, with a 1 kg book ~2.35 / 1.25 N m - the SCS0009 gives 0.23 N m at
+stall: it needs a gear / linkage of about 10:1 or a stronger servo (e.g. Feetech STS3215, ~2-3 N m). With a book the
+Biceps (RS02) and Elbow (RS00) are near their rated torque when the arm is stretched out.
+Values from reseller copies of the RobStride / Feetech datasheets - check the official manuals before buying.

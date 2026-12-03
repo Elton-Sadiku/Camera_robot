@@ -11,17 +11,33 @@ Full description, changes and test results: `DOCUMENTATION.md`.
 ./run_robot.sh        # Isaac Sim + ROS 2 bridge, opens Meshari2arm_O6.usd; allow its scripts (Yes), press Play
 ```
 
-On Play the scene starts the camera + egg detection (`../scripts/start_all.sh detect`), the egg twin and the arm.
+On Play the scene starts the camera + egg detection (`../scripts/start_all.sh detect`: D455 + license-free D-FINE
+detector, on the GPU when possible, one egg = the highest score), the egg twin and the arm.
+Without the real camera: `MESHARI2ARM_DETECTION=0 ./run_robot.sh`. Keep the egg within reach: x -0.10 ... 0.33 m,
+y -0.30 ... -0.42 m.
+
+## What the PC needs
+
+| | |
+|---|---|
+| Ubuntu 22.04, NVIDIA GPU | tested on an RTX 5070 laptop |
+| NVIDIA Isaac Sim 5.1 | in `~/isaacsim` (another place: `ISAACSIM=/path ./run_robot.sh`) |
+| ROS 2 Humble | `sudo apt install ros-humble-desktop ros-humble-realsense2-camera ros-humble-rqt-image-view` |
+| onnxruntime (egg detector, CPU) | `/usr/bin/python3 -m pip install --target ~/egg_free_pkgs --no-deps onnxruntime==1.20.1` |
+| GPU detection (optional, ~27 instead of ~10 eggs / s) | CUDA torch in ROS's Python (`scripts/install_ubuntu.sh`) + `/usr/bin/python3 -m pip install --no-deps --target ~/egg_free_pkgs_gpu transformers==4.57.1 safetensors==0.6.2 huggingface_hub==0.35.3 tokenizers==0.22.1 pillow==11.3.0` |
+| Intel RealSense D455 | on USB 3 |
 
 ## Not in the repository
 
 | File | Why | Where |
 |---|---|---|
-| `Meshari2arm_O6.usd` (robot scene, ~279 MB) | over GitHub's 100 MB limit | copy it next to `run_robot.sh` from the project share |
-| `LinkerO6/` (Linker Hand O6 left / right models) | the hand manufacturer's models | copy it next to `run_robot.sh` |
+| `Meshari2arm_O6.usd` (robot scene, ~279 MB) | over GitHub's 100 MB limit | the GitHub Release zip -> next to `run_robot.sh` |
+| `LinkerO6/` (Linker Hand O6 left / right models) | the hand manufacturer's models | the GitHub Release zip -> next to `run_robot.sh` |
+| `../free_detector/models/dfine_s_egg_ball/` (`model.onnx`, `labels.json`; for the GPU also `model.safetensors`, `config.json`) | trained weights are kept out of git | the GitHub Release zip |
 
 The scene runs its two scripts (`meshari2arm_brain.py`, `o6_hand_control.py`) from the folder its file sets
-(`/World` attribute `omni:scripting:scripts`, today `~/Desktop/Mesharimovmentarm/`).
+(`/World` attribute `omni:scripting:scripts`); `open_in_isaac.py` sets it to this folder before opening, so the
+folder can be anywhere.
 
 ## Files
 

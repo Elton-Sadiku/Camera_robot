@@ -24,7 +24,9 @@ the camera. The same pipeline runs on the **real camera** and on a **simulated D
 ```
 
 **Detection (current state):**
-* **Detector:** the license-free D-FINE detector is the default (`DETECTOR=yolo` starts the YOLO path).
+* **Detector:** the license-free D-FINE detector is the default (`DETECTOR=yolo` starts the YOLO path). It runs on the
+  **GPU** when possible (PyTorch + the same weights, ~27 egg positions / s; packages in `~/egg_free_pkgs_gpu`), else on
+  the CPU with onnxruntime (~10 / s) - identical detections. `-p device:=cpu|cuda` forces one.
 * **Egg centre:** both detectors give the egg's centre, i.e. the visible front surface + 22 mm (the egg radius)
   along the camera's line of sight.
 * **One egg:** the D-FINE detector sends only one egg, the "egg" box with the highest score, averaged over
@@ -186,10 +188,12 @@ Python, so Isaac Sim itself is not changed:
 The auto-labeller needs OpenAI CLIP once (to build the YOLO-World "egg" model); pip 22 cannot install it, so copy
 the `clip/` folder of https://github.com/ultralytics/CLIP into `~/.local/lib/python3.10/site-packages/`.
 
-For the **license-free detector** (`free_detector/`): onnxruntime for ROS's Python in its own folder, and (only to
-retrain) the D-FINE start weights once (~40 MB, Apache-2.0); Isaac Sim's Python already has CUDA torch + transformers:
+For the **license-free detector** (`free_detector/`): onnxruntime for ROS's Python in its own folder, for the **GPU**
+the transformers packages in another folder (uses the CUDA torch above; the system Python is not changed), and (only
+to retrain) the D-FINE start weights once (~40 MB, Apache-2.0); Isaac Sim's Python already has CUDA torch + transformers:
 ```bash
 /usr/bin/python3 -m pip install --target ~/egg_free_pkgs --no-deps onnxruntime==1.20.1
+/usr/bin/python3 -m pip install --target ~/egg_free_pkgs_gpu --no-deps transformers==4.57.1 safetensors==0.6.2 huggingface_hub==0.35.3 tokenizers==0.22.1 pillow==11.3.0
 ~/isaacsim/python.sh -c "from huggingface_hub import snapshot_download; snapshot_download('ustc-community/dfine-small-coco')"
 ```
 For **Label Studio** (labelling): its own conda env, Python 3.12 (conda base is 3.14, not supported):
@@ -459,8 +463,9 @@ but a robot that is sold would need the Ultralytics Enterprise License (or the r
 Exporting the model to ONNX/TensorRT does not change that — the weights carry the license.
 `free_detector/` does the same job with permissive parts only (D-FINE-S, Apache-2.0, trained with PyTorch +
 Hugging Face transformers on **our** images and labels; on the robot only onnxruntime (MIT), OpenCV, ROS 2):
+It is the **default** now (GPU when possible, one egg = the highest score, `/egg/scores`):
 ```bash
-DETECTOR=free scripts/start_all.sh real                 # instead of yolo_ros + egg_xyz.py, same /egg/point(s)
+scripts/start_all.sh real                               # D-FINE (default); DETECTOR=yolo for the YOLO path
 HF_HUB_OFFLINE=1 ~/isaacsim/python.sh free_detector/train_dfine.py --epochs 12    # retrain (~100 s per epoch)
 ~/isaacsim/python.sh free_detector/export_onnx.py && python3 free_detector/eval_compare.py
 ```
@@ -476,6 +481,7 @@ Details, license table and setup: `free_detector/README.md`. *Not legal advice �
 | ultralytics | 8.4.220 | YOLO inference + training | robot (YOLO path), PC | AGPL-3.0 |
 | PyTorch, torchvision | 2.14.1 CUDA 13.0 (ROS), CUDA 2.7 (Isaac Sim) | inference + training | robot (YOLO path), PC | BSD-3 |
 | onnxruntime | 1.20.1 | D-FINE inference on the CPU | robot (free path) | MIT |
+| transformers, safetensors, huggingface_hub, tokenizers, Pillow | 4.57.1, 0.6.2, 0.35.3, 0.22.1, 11.3 | D-FINE inference on the GPU (`~/egg_free_pkgs_gpu`) | robot (free path, GPU) | Apache-2.0 / HPND |
 | D-FINE-S weights `ustc-community/dfine-small-coco` | — | start model of the free detector | PC (training) | Apache-2.0 |
 | Hugging Face transformers | 4.57 | D-FINE training + ONNX export | PC | Apache-2.0 |
 | OpenCV, numpy | 4.11, 1.26 | images, 3D math, video | robot, PC | Apache-2.0 / BSD |
@@ -652,8 +658,7 @@ python3 scripts/record_demo_video.py --seconds 40 --out Documentation/egg_demo_l
 
 ## Known limits and next steps
 
-* yolo_ros computes the 3D point from the egg surface the camera sees, so it can be **1–2 cm too close to the
-  camera** along the viewing direction; `free_detector` adds the egg radius (22 mm) along the viewing ray.
+* Both detectors now give the egg's **centre** (the surface the camera sees + 22 mm along the viewing ray).
 * Real training data is one brown egg in one room; white eggs and the robot's own table are covered only by the
   sim images — record one session on the robot (and with a white egg) and retrain.
 * **Egg vs ball:** solved for ball-only scenes (0 / 40); an egg on the red ball holder can still be classed "ball" —
@@ -663,5 +668,7 @@ python3 scripts/record_demo_video.py --seconds 40 --out Documentation/egg_demo_l
 * **Egg orientation** is not estimated (the twin egg always has the same rotation).
 * When the camera is mounted in the robot, measure the tilt there and update `MOUNT_RPY`, set `MOUNT_ARGS=""` and
   `TWIN_ARGS="--twin-real-z"` in `scripts/start_all.sh` (measure with `scripts/measure_mount.py`).
-* The YOLO path runs on the GPU (CUDA torch 2.14.1+cu130 in ROS's Python 3.10, ~30 Hz); the license-free detector
-  still runs on the CPU (onnxruntime-gpu would speed it up). Without an NVIDIA GPU set `DEVICE = "cpu"` (~12 Hz).
+* Both detectors run on the GPU (CUDA torch 2.14.1+cu130 in ROS's Python 3.10: YOLO ~30 Hz, D-FINE ~27 Hz); without
+  an NVIDIA GPU they fall back to the CPU (D-FINE ~10 Hz; YOLO: set `DEVICE = "cpu"`).
+* A look-alike the model also calls "egg" (a white-and-red object scored ~0.8) is now ignored by the one-egg rule;
+  recording and labelling such objects and retraining would remove it at the source.

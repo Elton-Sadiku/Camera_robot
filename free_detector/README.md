@@ -27,6 +27,7 @@ Isaac Sim (NVIDIA license) only generates training images and does not run on th
 | Real ball-only frames called "egg" | 0 / 40 | 0 / 40 |
 | Isaac Sim validation: eggs found / ball → egg | 248 / 264, 4 / 28 | 252 / 264, 2 / 28 |
 | CPU per image | ~100 ms | ~42 ms |
+| GPU per image (RTX 5070) | ~17 ms (PyTorch, same weights; identical detections) | ~4 ms |
 | Live: camera → Isaac Sim twin (median) | 155 ms | 156 ms |
 
 Training: 12 epochs (~2 min each, RTX 5070), best = epoch 9 (`models/dfine_s_egg_ball/log.txt`).
@@ -43,15 +44,20 @@ Training: 12 epochs (~2 min each, RTX 5070), best = epoch 9 (`models/dfine_s_egg
 
 ## Use
 
+It is the **default** detector:
 ```bash
 cd ~/Desktop/camera/Camera1/Task2
-DETECTOR=free scripts/start_all.sh real      # real D455 + RViz
-DETECTOR=free scripts/start_all.sh           # real D455 + Isaac Sim twin
-DETECTOR=free scripts/start_all.sh sim       # Isaac Sim only
+scripts/start_all.sh detect      # real D455 + detection (what the robot starts)
+scripts/start_all.sh real        # real D455 + RViz
+scripts/start_all.sh sim         # Isaac Sim only
 ```
+Parameters (`--ros-args -p ...`): `device` `auto` (GPU when possible) / `cuda` / `cpu`; `one_egg` `true` (only the
+"egg" with the highest average score is sent; others are drawn grey as "not egg") / `false` (every egg).
+The GPU path runs `model.safetensors` (+ `config.json`, next to `model.onnx`) with PyTorch and needs the packages in
+`~/egg_free_pkgs_gpu` (see "Setup on a new computer"); without them it uses onnxruntime on the CPU.
 
-The node publishes the same `egg/point` / `egg/points` topics as `ros2/egg_xyz.py`, so RViz and the Isaac Sim
-twin work unchanged. The image window shows `/free/dbg_image`.
+The node publishes the same `egg/point` / `egg/points` / `egg/scores` topics as `ros2/egg_xyz.py`, so RViz, the
+Isaac Sim twin and the robot work unchanged. The image window shows `/free/dbg_image`.
 
 ## Train again (e.g. after new Label Studio labels)
 
@@ -69,6 +75,8 @@ python3 free_detector/eval_compare.py
 ```bash
 # robot / ROS python (system python 3.10): onnxruntime in its own folder, the system stays untouched
 /usr/bin/python3 -m pip install --target ~/egg_free_pkgs --no-deps onnxruntime==1.20.1
+# GPU inference (optional; uses the CUDA torch of ROS's python):
+/usr/bin/python3 -m pip install --target ~/egg_free_pkgs_gpu --no-deps transformers==4.57.1 safetensors==0.6.2 huggingface_hub==0.35.3 tokenizers==0.22.1 pillow==11.3.0
 # training (Isaac Sim's python already has CUDA torch + transformers >= 4.57), start weights once (~40 MB):
 ~/isaacsim/python.sh -c "from huggingface_hub import snapshot_download; snapshot_download('ustc-community/dfine-small-coco')"
 ```
@@ -77,6 +85,8 @@ python3 free_detector/eval_compare.py
 
 1. D-FINE gives boxes (no NMS needed; overlapping duplicates are dropped).
 2. Anti-blink: a new object needs score >= 0.5, an object already seen stays while its score >= 0.3.
+   One egg: of all "egg" boxes only the one with the highest average score is the egg (stays chosen 0.5 s without
+   being seen; another one takes over only when it scores > 0.05 higher).
 3. Depth in the middle half of the egg box; the nearest 40 % of those pixels = the egg's front surface.
 4. Centre = surface + 22 mm (egg radius) along the viewing ray, using the colour camera's intrinsics.
 5. Camera optical frame -> `base_link` with TF. Accepted only 20 cm - 1 m from `camera_link`, real size 2-10 cm.
