@@ -2,7 +2,7 @@
 # Starts Isaac Sim 5.1 with its ROS 2 Humble bridge and opens the robot scene Meshari2arm_O6.usd.
 # Then: allow the file's scripts (Yes) and press Play - camera + detection, the egg twin and the arm start by themselves.
 #   ./run_robot.sh                       (MESHARI2ARM_DETECTION=0 ./run_robot.sh = without the real camera)
-# Same ROS 2 / DDS environment as ../isaac/isaac_ros2.sh, so ROS 2 terminals see the topics.
+# The same ROS 2 / DDS environment as ../env.sh, so ROS 2 terminals see the topics.
 set -e
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ISAACSIM="${ISAACSIM:-$HOME/isaacsim}"

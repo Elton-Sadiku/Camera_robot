@@ -39,7 +39,7 @@ Training: 12 epochs (~2 min each, RTX 5070), best = epoch 9 (`models/dfine_s_egg
 | `train_dfine.py` | trains D-FINE-S on our egg/ball images (GPU, Isaac Sim's python) -> `models/<name>/` |
 | `export_onnx.py` | trained model -> `model.onnx` + `labels.json` (the robot needs only onnxruntime) |
 | `egg_detect_node.py` | ROS 2 node: colour + aligned depth -> boxes -> egg X, Y, Z; publishes `egg/point`, `egg/points`, `free/dbg_image`, `free/markers` |
-| `eval_compare.py` | compares the ONNX model with the YOLO model on held-out real, Label Studio and Isaac Sim frames |
+| `eval_compare.py` | measures the ONNX model on held-out real, Label Studio and Isaac Sim frames (`--yolo <file.pt>` also compares a YOLO model) |
 | `models/` | trained models (not in git, too big) |
 
 ## Use
@@ -47,24 +47,22 @@ Training: 12 epochs (~2 min each, RTX 5070), best = epoch 9 (`models/dfine_s_egg
 It is the **default** detector:
 ```bash
 cd ~/Desktop/camera/Camera1/Task2
-scripts/start_all.sh detect      # real D455 + detection (what the robot starts)
-scripts/start_all.sh real        # real D455 + RViz
-scripts/start_all.sh sim         # Isaac Sim only
+scripts/start_all.sh detect      # real D455 + detection (the robot starts this on Play)
 ```
 Parameters (`--ros-args -p ...`): `device` `auto` (GPU when possible) / `cuda` / `cpu`; `one_egg` `true` (only the
 "egg" with the highest average score is sent; others are drawn grey as "not egg") / `false` (every egg).
 The GPU path runs `model.safetensors` (+ `config.json`, next to `model.onnx`) with PyTorch and needs the packages in
 `~/egg_free_pkgs_gpu` (see "Setup on a new computer"); without them it uses onnxruntime on the CPU.
 
-The node publishes the same `egg/point` / `egg/points` / `egg/scores` topics as `ros2/egg_xyz.py`, so RViz, the
-Isaac Sim twin and the robot work unchanged. The image window shows `/free/dbg_image`.
+The node publishes `egg/point` / `egg/points` / `egg/scores`, read by the Isaac Sim egg twin and the robot.
+The image window shows `/free/dbg_image`.
 
-## Train again (e.g. after new Label Studio labels)
+## Train again (e.g. after new labelled images)
 
+The training images are not in the repository: `detection/data/` with the lists `egg_ball_ls2_train.txt` /
+`egg_ball_ls2_val.txt` (YOLO-format labels: class cx cy w h, classes 0 egg, 1 ball). Put that folder in the
+repository root (it is ignored by git), then:
 ```bash
-cd ~/Desktop/camera/Camera1/Task2
-python3 detection/import_label_studio.py <export.zip>              # new labels (see the main README)
-# rebuild detection/data/egg_ball_ls2_train.txt / _val.txt if needed, then:
 HF_HUB_OFFLINE=1 ~/isaacsim/python.sh free_detector/train_dfine.py --epochs 30      # ~50 min, RTX 5070
 ~/isaacsim/python.sh free_detector/export_onnx.py
 python3 free_detector/eval_compare.py

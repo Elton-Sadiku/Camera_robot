@@ -1,6 +1,6 @@
 """License-free egg detection node: D-FINE (ONNX, onnxruntime) + aligned depth -> egg X, Y, Z in base_link.
 
-Replaces yolo_ros (GPL-3.0) + ultralytics (AGPL-3.0) + ros2/egg_xyz.py. Uses only ROS 2 (Apache-2.0), numpy/OpenCV
+Uses no YOLO / ultralytics code. Uses only ROS 2 (Apache-2.0), numpy/OpenCV
 (BSD/Apache-2.0) and onnxruntime (MIT). Written for this project; no code from yolo_ros.
 
   source ./env.sh && python3 free_detector/egg_detect_node.py                  # real D455 (d455.launch.py running)
@@ -9,7 +9,7 @@ Replaces yolo_ros (GPL-3.0) + ultralytics (AGPL-3.0) + ros2/egg_xyz.py. Uses onl
 
 Subscribes (best effort): <cam>/color/image_raw, <cam>/aligned_depth_to_color/image_raw (+ camera_info)
                           cam = /camera/camera (real) or /sim/camera/camera (sim)
-Publishes (same as egg_xyz.py, so RViz and the Isaac Sim twin work unchanged; /sim prefix for source:=sim):
+Publishes (read by the robot's egg twin and arm; /sim prefix for source:=sim):
   egg/point     geometry_msgs/PointStamped  best egg centre in base_link (m)
   egg/points    geometry_msgs/PoseArray     every accepted egg (empty = none)
   free/dbg_image  sensor_msgs/Image         colour image with the boxes (egg green, ball orange)

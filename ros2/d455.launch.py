@@ -39,14 +39,14 @@ sys.path.insert(0, str(HERE.parent))
 from shared.d455_model import MOUNT_RPY, MOUNT_XYZ  # noqa: E402
 
 MOUNT = {f"mount_{k}": str(v) for k, v in zip(("x", "y", "z", "roll", "pitch", "yaw"), (*MOUNT_XYZ, *MOUNT_RPY))}
-EXT = HERE.parent / "config" / "sim_color_extrinsics.json"   # written by isaac/meshari_d455.py
+EXT = HERE.parent / "config" / "sim_color_extrinsics.json"   # optional (simulated camera); defaults below
 COLOR_EXT = json.loads(EXT.read_text()) if EXT.exists() else {"xyz": [0.0, -0.059, 0.0],
                                                              "quat_xyzw": [-0.5, 0.5, -0.5, 0.5]}
 
 
 def generate_launch_description():
     args = [DeclareLaunchArgument(k, default_value=v)
-            for k, v in {**MOUNT, "base_frame": "base_link", "rviz": "true", "camera": "true"}.items()]
+            for k, v in {**MOUNT, "base_frame": "base_link", "rviz": "false", "camera": "true"}.items()]
     tf = lambda a, parent, child, **kw: Node(package="tf2_ros", executable="static_transform_publisher",  # noqa: E731
                                              arguments=[*a, "--frame-id", parent, "--child-frame-id", child], **kw)
     x, y, z = (str(v) for v in COLOR_EXT["xyz"])

@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parent.parent
 D = ROOT / "detection" / "data"
 ap = argparse.ArgumentParser()
 ap.add_argument("--onnx", default=str(ROOT / "free_detector" / "models" / "dfine_s_egg_ball" / "model.onnx"))
-ap.add_argument("--yolo", default=str(ROOT / "detection" / "yolo" / "egg_ball_ls_yolov8s.pt"))
+ap.add_argument("--yolo", default="", help="a YOLO .pt to compare with (needs ultralytics); empty = D-FINE only")
 ap.add_argument("--conf", type=float, default=0.5)
 args = ap.parse_args()
 

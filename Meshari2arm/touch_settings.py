@@ -24,7 +24,7 @@ MIN_AVG_SCORE_LEADER = 0.75  # several eggs in view: one that averages at least 
 LEAD_MARGIN = 0.03       # than every other egg is clearly the real one (egg on a can 0.78 vs object on the table 0.74)
 MIN_AVG_SCORE = 0.80     # real camera: an egg whose AVERAGE detection score over the window is below this is a
                          # look-alike (the white ping-pong ball scored 0.70-0.90, mean 0.77; the real egg mean 0.90)
-SCORES_TOPICS = ("/egg/points", "/egg/scores")   # from the egg detector (free_detector/ or ros2/egg_xyz.py): the real eggs and their detection scores
+SCORES_TOPICS = ("/egg/points", "/egg/scores")   # from the egg detector (free_detector/egg_detect_node.py): the real eggs and their detection scores
 REAL_TO_SIM_XY = (0.1306, -0.043)   # real base_link -> sim, as the twin does (CAMERA_SLOT_XYZ - REAL_CAMERA_XY)
 SCORE_MATCH_M = 0.04     # a sim egg gets the score of the real detection this close (x, y) to it
 TRACK_RADIUS = 0.03      # detections this close in consecutive frames = the same egg
@@ -66,11 +66,11 @@ TOUCH_IK_TRIES = 300         # random start poses for the touch pose (more = fin
 PATH_TOLERANCE = 0.01        # the fingertip may leave its straight line by at most this much, else no motion
 MAX_TOUCH_ERROR = 0.015     # if IK cannot reach the egg this accurately -> no motion (egg out of reach)
 
-# Table (same values as isaac/meshari_d455.py: TABLE_TOP = camera z 1.153 - 0.20, near edge = -0.043 - 0.20)
+# Table (as in the robot scene: TABLE_TOP = camera z 1.153 - 0.20, near edge = -0.043 - 0.20)
 TABLE_TOP = 0.953            # table top height in base_link, m
 TABLE_NEAR_EDGE_Y = -0.243   # the table starts here (forward = -Y); everything with y below this is over the table
 TABLE_CLEARANCE = 0.01       # no part of the hand / arm may come closer than this to the table top -> no motion
-TABLE_CENTER_X = 0.13        # table centre (left-right) and width, as in isaac/meshari_d455.py
+TABLE_CENTER_X = 0.13        # table centre (left-right) and width, as in the robot scene
 TABLE_WIDTH = 1.10
 TABLE_EDGE_MARGIN = 0.01     # points this close outside the table edges count as over the table
 

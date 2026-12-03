@@ -1,6 +1,6 @@
 """The "brain" of Meshari2arm.usd - an Isaac Sim behaviour script attached to /World in that file.
 
-Open Meshari2arm.usd in Isaac Sim (started with Task2's isaac/isaac_ros2.sh), allow its script when asked, press
+Open Meshari2arm_O6.usd in Isaac Sim (run_robot.sh does it), allow its scripts when asked, press
 PLAY - and everything starts by itself:
   1. the REAL camera + egg detection (Task2 scripts/start_all.sh detect, in its own terminal window with the live
      view) - unless it is already running;
@@ -10,7 +10,7 @@ PLAY - and everything starts by itself:
 STOP pauses everything (the arm continues where it was on the next Play). Closing the stage stops the arm.
 The camera window keeps running until you close it (or Ctrl+C in it).
 
-Settings below. The twin values are the same as Task2's isaac/meshari_d455.py / scripts/start_all.sh.
+Settings below (the twin values match the desk test rig in ../scripts/start_all.sh).
 """
 import builtins
 import math
@@ -32,7 +32,7 @@ TASK2 = os.path.dirname(HERE)                                  # the camera proj
 START_DETECTION = os.environ.get("MESHARI2ARM_DETECTION", "1") != "0"   # on Play: start the real camera +
                               # detection if it is not running yet (MESHARI2ARM_DETECTION=0: never)
 START_ARM = True              # on Play: start the arm
-# egg twin (as isaac/meshari_d455.py --twin --twin-real-table 1.011)
+# egg twin (the sim egg follows the real one)
 TWIN_TOPIC = "/egg/points"
 TWIN_MAX_EGGS = 6
 TWIN_HIDE_AFTER_S = 1.0       # real egg not seen this long -> its sim egg is hidden
@@ -150,7 +150,7 @@ class Meshari2ArmBrain(BehaviorScript):
             try:
                 self.twin = EggTwin(self.stage)
             except Exception as e:                       # no ROS 2 (Isaac not started with isaac_ros2.sh)
-                log(f"egg twin not started ({e}) - start Isaac Sim with {TASK2}/isaac/isaac_ros2.sh for the camera")
+                log(f"egg twin not started ({e}) - start Isaac Sim with run_robot.sh for the camera")
         if START_ARM and getattr(builtins, "_meshari_touch_egg", None) is None:
             log(f"starting the arm: {TOUCH_SCRIPT}")
             runpy.run_path(TOUCH_SCRIPT, run_name="__main__")
@@ -168,7 +168,7 @@ class Meshari2ArmBrain(BehaviorScript):
             self.twin = None
 
     def _start_detection(self):
-        if subprocess.run(["pgrep", "-f", "ros2/egg_xyz.py|free_detector/egg_detect_node.py"],
+        if subprocess.run(["pgrep", "-f", "free_detector/egg_detect_node.py"],
                           capture_output=True).returncode == 0:
             log("the camera + detection are already running")
             return

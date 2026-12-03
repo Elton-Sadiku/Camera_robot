@@ -24,7 +24,7 @@ y -0.30 ... -0.42 m.
 | NVIDIA Isaac Sim 5.1 | in `~/isaacsim` (another place: `ISAACSIM=/path ./run_robot.sh`) |
 | ROS 2 Humble | `sudo apt install ros-humble-desktop ros-humble-realsense2-camera ros-humble-rqt-image-view` |
 | onnxruntime (egg detector, CPU) | `/usr/bin/python3 -m pip install --target ~/egg_free_pkgs --no-deps onnxruntime==1.20.1` |
-| GPU detection (optional, ~27 instead of ~10 eggs / s) | CUDA torch in ROS's Python (`scripts/install_ubuntu.sh`) + `/usr/bin/python3 -m pip install --no-deps --target ~/egg_free_pkgs_gpu transformers==4.57.1 safetensors==0.6.2 huggingface_hub==0.35.3 tokenizers==0.22.1 pillow==11.3.0` |
+| GPU detection (optional, ~27 instead of ~10 eggs / s) | CUDA PyTorch in ROS's Python 3.10 + `/usr/bin/python3 -m pip install --no-deps --target ~/egg_free_pkgs_gpu transformers==4.57.1 safetensors==0.6.2 huggingface_hub==0.35.3 tokenizers==0.22.1 pillow==11.3.0` |
 | Intel RealSense D455 | on USB 3 |
 
 ## Not in the repository

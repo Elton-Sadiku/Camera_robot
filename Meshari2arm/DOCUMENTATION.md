@@ -21,6 +21,12 @@ the **simulated twin** of that egg. No real motor is driven.
 > `~/Desktop/Mesharimovmentarm_removed_2026-12-02/`. Settings that sections below give as "in touch_egg.py" are now in
 > `touch_settings.py`.
 
+
+> **How to read this document (3 December 2026):** it is the project's development log. The current state is in
+> the main `README.md`, section 13 (known limits), 23 (current robot / detection) and 24 (real motors and power).
+> Older sections describe earlier stages; files they mention that are no longer in the repository (the YOLO path
+> `ros2/egg_xyz.py` / `egg_yolo.launch.py`, `isaac/`, the measuring and recording scripts) are in git history.
+
 ## Contents
 1. [Quick start](#1-quick-start)
 2. [The whole system at a glance](#2-the-whole-system-at-a-glance)
@@ -417,7 +423,7 @@ Detection (`egg_xyz.py`): `MIN_SCORE = 0.70`, `SAME_OBJECT_M = 0.03`.
 * **Reach:** the far row of the table (y = -0.48) and the middle zone near (0.04, -0.36) cannot be pinched by either
   arm; re-planning from the middle of a motion still fails in some poses (the arm then goes on or waits).
 * **Camera:** tested on the desk rig; its tilt looks slightly off (egg centre ~3 cm low at 56 cm) - measure with
-  `scripts/measure_mount.py` / `measure_accuracy.py`, then `RIG=robot`.
+  fitting the table plane in the depth image and with a ruler (the measuring scripts are in git history), then `RIG=robot`.
 * **Axis convention:** base_link forward = -Y (ROS REP-103 says +X) - consistent here, different from the standard.
 * **Two pipelines at once** give every egg twice - always stop the old run (camera window too) first.
 
@@ -744,7 +750,7 @@ Test (real D455, egg not moved): free detector X -0.144 Y -0.505 Z 1.002, YOLO w
 
 Found: at 41 cm from the camera the egg centre comes out at z 1.036 (an egg on the table: 1.011 + 0.022 = 1.033 - right),
 at 56 cm at z 1.00 (~3 cm too low): the desk rig's camera tilt is probably slightly off. Measure with a ruler:
-`source ./env.sh && python3 scripts/measure_accuracy.py`.
+(the ruler test script `scripts/measure_accuracy.py` is in git history).
 Not changed: the axis convention (base_link forward = -Y; ROS REP-103 says +X) - that needs the robot model and the
 planners changed together. (The free detector now also runs on the GPU - section 23.)
 

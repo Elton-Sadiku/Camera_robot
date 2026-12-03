@@ -9,11 +9,9 @@ The program is split into (all next to this file):
     egg_tracking.py     which egg is the real one, is it lying still
     touch_egg.py        this file: running it inside Isaac Sim (and the offline check)
 
-IN ISAAC SIM (Window > Script Editor > paste > Run), with the egg scene open:
-    REAL CAMERA:  cd .. && scripts/start_all.sh detect    (the repository's camera side)
-                  (real D455 + egg detection + Isaac Sim with a twin egg that follows the real egg)
-    test egg:     isaac/isaac_ros2.sh isaac/meshari_d455.py --run --test-egg
-  1. Press Play (start_all.sh already plays).
+Normally started by the scene itself (run_robot.sh -> Play). By hand: in Isaac Sim with the robot scene open,
+Window > Script Editor > paste > Run (the camera side: cd .. && scripts/start_all.sh detect).
+  1. Press Play.
   2. Run this script ONCE -> it keeps watching: whenever an egg has stayed still for STEADY_S seconds,
      the arm closer to the egg lifts, moves above the egg, pokes it with the index fingertip, waits HOLD_S
      seconds and returns to its start pose; RETOUCH_DELAY_S (5 s) later it looks where the egg is NOW and
@@ -180,7 +178,7 @@ def isaac_main():
         return None
 
     def start_scores():
-        """Scene mode with the real camera: listen to egg_xyz.py's eggs + detection scores (if ROS is there)."""
+        """Scene mode with the real camera: listen to the camera's eggs + detection scores (if ROS is there)."""
         try:
             import rclpy
             from geometry_msgs.msg import PoseArray
