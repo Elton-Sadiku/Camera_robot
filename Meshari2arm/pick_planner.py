@@ -239,6 +239,17 @@ def plan_pick(model, q_start, egg, info=None, hand_now="open", quick=False, egg_
                           tries=tries, _via_ready=True)
 
 
+def _gentle(seg):
+    """A move with the egg in the hand, stretched to last at least PICK_LIFT_S: the same smooth (minimum-jerk) shape,
+    but the acceleration on the egg is (old time / new time)^2 smaller. Lifted in ~0.3 s the egg was jerked out of the
+    fingers in about every second try (the grip held before the lift, the hand rose 23 mm and the egg only 9 mm)."""
+    T = seg[-1][0] if seg else 0.0
+    if T <= 1e-6 or T >= PICK_LIFT_S:
+        return seg
+    k = PICK_LIFT_S / T
+    return [(t * k, q) for t, q in seg]
+
+
 def _learn_put_bias(model, egg, egg_axis):
     """A put-back egg lies there again: compare its direction with the one it should have (its first pick) and move
     the next put-down's aim by part of the error (closed loop on the result, so the error does not add up)."""
@@ -395,15 +406,15 @@ def _plan_pick(model, q_start, egg, info=None, hand_now="open", quick=False, egg
     ev.append((t_grasp, "squeeze"))                                         # at the egg: thumb + index close
     join(out, [(finger_move_s(model, "pinch_open", "squeeze") + PICK_SETTLE_S, out[-1][1].copy())])
     t_touch = out[-1][0]                                                    # grasp done
-    join(out, human_timing(model, lifted, up))                              # lift
+    join(out, _gentle(human_timing(model, lifted, up)))                     # lift (slowly: the egg is in the hand)
     t_up = out[-1][0]
     join(out, [(PICK_HOLD_S, out[-1][1].copy())])                           # hold in the air
     t_lift_check = out[-1][0]
     if put is None:
-        join(out, human_timing(model, lifted[::-1], up))                    # put it back down where it was
+        join(out, _gentle(human_timing(model, lifted[::-1], up)))           # put it back down where it was
     else:                                       # carried back to its first spot and direction, then put down there
         join(out, human_timing(model, _jline(lifted[-1], put[-1]), p_up))
-        join(out, human_timing(model, put[::-1], p_up))
+        join(out, _gentle(human_timing(model, put[::-1], p_up)))
     t_release = out[-1][0]
     ev.append((t_release, "pinch_open"))                                    # let go
     join(out, [(finger_move_s(model, "squeeze", "pinch_open") + PICK_SETTLE_S, out[-1][1].copy())])

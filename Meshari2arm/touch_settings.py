@@ -129,6 +129,7 @@ HAND_SHAPES = {
 ARM_TASK = "pick"
 PICK_ABOVE = 0.07            # m: the pinch comes straight down onto the egg from this high above its centre
 PICK_LIFT = 0.08             # m: how high the egg is lifted
+PICK_LIFT_S = 1.2            # s: the lift and the put-down (egg in the hand) take at least this long - a fast lift jerks it out
 PICK_HOLD_S = 2.0            # s: held in the air
 PICK_SETTLE_S = 0.3          # s: after the fingers have closed / opened, before the arm moves on
 PICK_FINGER_TABLE_CLEARANCE = 0.004  # m: thumb / index pads may come this close to the table (they grip the egg at
