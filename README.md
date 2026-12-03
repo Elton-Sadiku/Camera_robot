@@ -35,6 +35,9 @@ the camera. The same pipeline runs on the **real camera** and on a **simulated D
   measure the tilt there first with `scripts/measure_mount.py`).
 
 Start everything with one command (`scripts/start_all.sh`) or the **Meshari2Camera** desktop icon.
+
+The robot side (Meshari2arm with the Linker Hand O6 picking the egg up in Isaac Sim, and the real-motor code) is in
+[`Meshari2arm/`](Meshari2arm/README.md).
 In `twin` and `sim` mode it also starts the **arm** inside Isaac Sim (`~/Desktop/Mesharimovmentarm/touch_egg.py`, `--touch` of `meshari_d455.py`): the index fingertip touches the eggs, no Script Editor needed; its messages show in the terminal marked `ARM`. The terminal shows a compact live view (`scripts/show_status.py`): one line with the eggs in view (id, average score - green >= 0.80, yellow >= 0.75 -, distance, position), rewritten in place, and the arm's messages with the time; the full logs stay in `/tmp/meshari_egg/`. `TOUCH=0 scripts/start_all.sh` = without the arm.
 
 **Two folders** (`~/Desktop/camera/Camera1/`):

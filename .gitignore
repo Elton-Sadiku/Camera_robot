@@ -8,3 +8,7 @@ detection/yolo/runs/
 free_detector/models/
 record/*.jpg
 labalestudio yolo files /
+# Meshari2arm: the robot scene is ~279 MB (over GitHub's 100 MB limit); the Linker Hand O6 models are the maker's
+Meshari2arm/Meshari2arm_O6.usd
+Meshari2arm/LinkerO6/
+Meshari2arm/STM32_CAN_Bridge/build/*.elf

@@ -1,0 +1,23 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>read_acuator</name>
+  <version>0.1.0</version>
+  <description>Reads the Meshari arm's RobStride RS00 / RS02 / RS03 motors over CAN (SocketCAN) and publishes their
+    position, velocity, torque, temperature and faults as sensor_msgs/JointState and diagnostics. Read only: it never
+    sends a motion command.</description>
+  <maintainer email="dev@example.com">Meshari team</maintainer>
+  <license>Proprietary</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <depend>rclcpp</depend>
+  <depend>sensor_msgs</depend>
+  <depend>diagnostic_msgs</depend>
+
+  <exec_depend>launch_ros</exec_depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

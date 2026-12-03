@@ -1,0 +1,26 @@
+# Meshari arms: which RobStride motor is on which joint, and its CAN ID.
+# Motors per arm (from the build): the two joints at the body RS03, the next three RS02, the last two (wrist) RS00.
+# !! Set can_ids to the IDs the motors really have (RobStride Studio / communication type 7). The ones below are
+#    placeholders: right arm 1..7, left arm 11..17.
+# signs / offsets turn the motor angle into the joint angle of the robot model: joint = sign * motor + offset (rad).
+actuator_reader:
+  ros__parameters:
+    can_interface: can0          # SocketCAN interface: the NUCLEO-L432KC bridge (scripts/start_can_bridge.sh) -> can0
+    host_id: 253                 # 0xFD: the host (master) CAN ID used in requests (RobStride examples use 0xFD)
+    enable_active_report: true   # ask each motor to report by itself every 10 ms (communication type 24)
+    disable_active_report_on_exit: true
+    read_bus_voltage: true       # read VBUS (parameter 0x701C) once per diagnostics cycle
+    publish_rate_hz: 100.0
+    diagnostics_rate_hz: 1.0
+    stale_timeout_s: 0.2         # a motor not heard from for this long is left out of joint_states
+
+    joint_names: [Right_Blade, Right_Shoulder, Right_Biceps, Right_Elbow, Right_Forearm, Right_Wrist_lr, Right_Wrist,
+                  Left_Blade,  Left_Shoulder,  Left_Biceps,  Left_Elbow,  Left_Forearm,  Left_Wrist_lr,  Left_Wrist]
+    can_ids:     [1, 2, 3, 4, 5, 6, 7,
+                  11, 12, 13, 14, 15, 16, 17]
+    models:      [RS03, RS03, RS02, RS02, RS02, RS00, RS00,
+                  RS03, RS03, RS02, RS02, RS02, RS00, RS00]
+    signs:       [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0,
+                  1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+    offsets:     [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+                  0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
