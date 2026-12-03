@@ -33,6 +33,11 @@ MIN_EGG_SIZE_M = 0.02     # accepted real size of the box (an egg is 44 x 57 mm)
 MAX_EGG_SIZE_M = 0.10
 EGG_RADIUS_M = 0.022      # visible egg surface -> egg centre (half the 44 mm egg width)
 CPU_THREADS = 4           # onnxruntime threads
+ONE_EGG = True            # only ONE egg on the table: the "egg" with the highest score is the egg; every other "egg" box
+                          # (a ball / look-alike the model also calls egg) is ignored and not sent to the robot
+SCORE_AVG = 0.4           # share of the newest frame in each object's average score (the choice does not flip on one frame)
+BEST_HOLD_S = 0.5         # the chosen egg stays chosen while it was seen within this time (one missed frame changes nothing)
+SWITCH_MARGIN = 0.05      # another "egg" takes over only when its average score is higher by more than this
 # ===========================================================================================================================
 import json
 import math
@@ -48,6 +53,7 @@ import onnxruntime as ort  # noqa: E402
 import rclpy  # noqa: E402
 from cv_bridge import CvBridge  # noqa: E402
 from geometry_msgs.msg import Point, PointStamped, Pose, PoseArray  # noqa: E402
+from std_msgs.msg import Float32MultiArray  # noqa: E402
 from message_filters import ApproximateTimeSynchronizer, Subscriber  # noqa: E402
 from rclpy.node import Node  # noqa: E402
 from rclpy.qos import HistoryPolicy, QoSProfile, ReliabilityPolicy  # noqa: E402
@@ -89,6 +95,9 @@ class EggDetect(Node):
         self.s_max = float(self.declare_parameter("max_size_m", MAX_EGG_SIZE_M).value)
         self.offset = float(self.declare_parameter("surface_offset_m", EGG_RADIUS_M).value)
         threads = int(self.declare_parameter("threads", CPU_THREADS).value)
+        self.one_egg = bool(self.declare_parameter("one_egg", ONE_EGG).value)
+        self.egg_avg = {}         # track id -> (average score, time last seen) of every "egg" box
+        self.best_tid = None      # the one egg (ONE_EGG)
 
         so = ort.SessionOptions()
         so.intra_op_num_threads = threads
@@ -104,6 +113,9 @@ class EggDetect(Node):
         TransformListener(self.tf, self)
         self.pub_pt = self.create_publisher(PointStamped, pre + "egg/point", 1)
         self.pub_all = self.create_publisher(PoseArray, pre + "egg/points", 1)
+        # the detection score of every egg in egg/points, same order - the robot uses it to tell a real egg from a
+        # look-alike
+        self.pub_scores = self.create_publisher(Float32MultiArray, pre + "egg/scores", 1)
         self.pub_img = self.create_publisher(Image, pre + "free/dbg_image", 1)
         self.pub_mk = self.create_publisher(MarkerArray, pre + "free/markers", 1)
         # newest image only: when the detector is slower than the camera, old frames are dropped instead of queued
@@ -152,6 +164,27 @@ class EggDetect(Node):
         return final
 
     # ------------------------------------------------------------------ 3D
+    def choose_egg(self, dets):
+        """ONE_EGG: the id of the egg (highest average score of all "egg" boxes), or None (= keep every egg)"""
+        if not self.one_egg:
+            return None
+        now = time.monotonic()
+        for s, lab, _, tid in dets:
+            if lab == "egg":
+                old = self.egg_avg.get(tid)
+                avg = s if old is None else (1 - SCORE_AVG) * old[0] + SCORE_AVG * s
+                self.egg_avg[tid] = (avg, now)
+        self.egg_avg = {t: v for t, v in self.egg_avg.items() if now - v[1] < 2.0}
+        live = {t: v[0] for t, v in self.egg_avg.items() if now - v[1] < BEST_HOLD_S}
+        if not live:
+            self.best_tid = None
+            return None
+        top = max(live, key=live.get)
+        if self.best_tid in live and live[self.best_tid] >= live[top] - SWITCH_MARGIN:
+            top = self.best_tid                                     # the chosen egg stays unless clearly beaten
+        self.best_tid = top
+        return top
+
     def to_3d(self, depth, k, box, scale):
         x0, y0, x1, y1 = box
         mx, my = (x1 - x0) / 4, (y1 - y0) / 4                     # middle half of the box
@@ -188,10 +221,17 @@ class EggDetect(Node):
         mk = Marker(action=Marker.DELETEALL)
         markers.markers.append(mk)
         best = True
+        scores = Float32MultiArray()
+        chosen = self.choose_egg(dets)
         for s, lab, box, tid in dets:
             col = COLORS.get(lab, (255, 255, 255))
             text = f"{lab} #{tid} {s:.2f}"
-            if lab == "egg" and tr is not None:
+            if lab == "egg" and chosen is not None and tid != chosen:      # ONE_EGG: not the egg - a look-alike
+                col = (160, 160, 160)
+                text = f"not egg #{tid} {s:.2f}"
+                self.get_logger().info(f"egg box #{tid} score {s:.2f} ignored: #{chosen} scores higher (one egg)",
+                                       throttle_duration_sec=1.0)
+            elif lab == "egg" and tr is not None:
                 r = self.to_3d(depth, info_msg.k, box, scale)
                 if r is not None:
                     p_cam, size = r
@@ -212,6 +252,7 @@ class EggDetect(Node):
                         pose.position.x, pose.position.y, pose.position.z = map(float, p)
                         pose.orientation.w = 1.0
                         allp.poses.append(pose)
+                        scores.data.append(float(s))
                         m = Marker(type=Marker.SPHERE, action=Marker.ADD, id=tid, ns="egg")
                         m.header = allp.header
                         m.pose = pose
@@ -231,6 +272,7 @@ class EggDetect(Node):
         ms = 1000 * float(np.mean(self.t_inf)) if self.t_inf else 0
         cv2.putText(bgr, f"D-FINE (Apache-2.0)  {ms:.0f} ms", (8, bgr.shape[0] - 10), cv2.FONT_HERSHEY_SIMPLEX, 0.5,
                     (255, 255, 255), 1, cv2.LINE_AA)
+        self.pub_scores.publish(scores)     # first, so egg/points and its scores arrive together
         self.pub_all.publish(allp)          # also when empty: the twin then knows there is no egg
         self.pub_mk.publish(markers)
         out = self.br.cv2_to_imgmsg(bgr, "bgr8")

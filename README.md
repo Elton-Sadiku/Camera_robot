@@ -19,11 +19,23 @@ the camera. The same pipeline runs on the **real camera** and on a **simulated D
                                        isaac/meshari_d455.py --twin ─► Isaac Sim: one sim egg per real egg
                                                 │            and /twin/egg_poses (for the delay test)
 
- License-free alternative (no ultralytics / yolo_ros):  DETECTOR=free scripts/start_all.sh
-   free_detector/egg_detect_node.py: D-FINE (Apache-2.0, ONNX + onnxruntime) + depth → the same /egg/point(s)
+ Default detector (license-free, no ultralytics / yolo_ros): free_detector/egg_detect_node.py
+   D-FINE (Apache-2.0, ONNX + onnxruntime) + depth → the same /egg/point(s), /egg/scores.  DETECTOR=yolo = the path above.
 ```
 
+**Detection (current state):**
+* **Detector:** the license-free D-FINE detector is the default (`DETECTOR=yolo` starts the YOLO path).
+* **Egg centre:** both detectors give the egg's centre, i.e. the visible front surface + 22 mm (the egg radius)
+  along the camera's line of sight.
+* **One egg:** the D-FINE detector sends only one egg, the "egg" box with the highest score, averaged over
+  recent frames (`ONE_EGG`, `SCORE_AVG`, `BEST_HOLD_S`, `SWITCH_MARGIN`). Look-alikes the model also calls "egg" are
+  ignored and drawn grey as "not egg". `-p one_egg:=false` sends every egg.
+* **Scores:** `/egg/scores` carries the detection score of each egg in `/egg/points`.
+* **Camera position:** `RIG=desk` (default, desk test rig) or `RIG=robot` (camera in the robot, `shared/d455_model.py`;
+  measure the tilt there first with `scripts/measure_mount.py`).
+
 Start everything with one command (`scripts/start_all.sh`) or the **Meshari2Camera** desktop icon.
+In `twin` and `sim` mode it also starts the **arm** inside Isaac Sim (`~/Desktop/Mesharimovmentarm/touch_egg.py`, `--touch` of `meshari_d455.py`): the index fingertip touches the eggs, no Script Editor needed; its messages show in the terminal marked `ARM`. The terminal shows a compact live view (`scripts/show_status.py`): one line with the eggs in view (id, average score - green >= 0.80, yellow >= 0.75 -, distance, position), rewritten in place, and the arm's messages with the time; the full logs stay in `/tmp/meshari_egg/`. `TOUCH=0 scripts/start_all.sh` = without the arm.
 
 **Two folders** (`~/Desktop/camera/Camera1/`):
 
@@ -192,8 +204,10 @@ Every ROS terminal starts with `cd ~/Desktop/camera/Camera1/Task2 && source ./en
 scripts/start_all.sh            # real D455 + yolo egg detection + egg X, Y, Z + image window + Isaac Sim egg twin
 scripts/start_all.sh real       # real camera only (with RViz)
 scripts/start_all.sh sim        # Isaac Sim only (its D455 + test egg, yolo on /sim)
-DETECTOR=free scripts/start_all.sh            # any mode with the license-free detector (free_detector/)
-MODEL=detection/yolo/<other>.pt scripts/start_all.sh real   # another model (DETECTOR=free: a model.onnx)
+scripts/start_all.sh detect     # real camera + detection + live view only (started by Meshari2arm.usd on Play)
+DETECTOR=yolo scripts/start_all.sh            # any mode with the YOLO detector (default: free_detector/, D-FINE)
+RIG=robot scripts/start_all.sh detect         # camera mounted in the robot (default RIG=desk: the desk test rig)
+MODEL=<model.onnx> scripts/start_all.sh real  # another D-FINE model (DETECTOR=yolo: a .pt model)
 ```
 Or double-click **Meshari2Camera** on the Desktop (starts `Task2/scripts/start_all.sh twin`; also in the app
 menu; the first
@@ -262,6 +276,7 @@ isaac/isaac_ros2.sh isaac/meshari_d455.py --headless          # --pitch-deg 11.5
 | `/yolo/dgb_bb_markers` | visualization_msgs/MarkerArray | 3D egg boxes in RViz |
 | `/egg/point` | geometry_msgs/PointStamped | best egg (from `egg_xyz.py`), for the arm controller |
 | `/egg/points` | geometry_msgs/PoseArray | all accepted eggs (empty = none), used by the Isaac Sim twin |
+| `/egg/scores` | std_msgs/Float32MultiArray | detection score of each egg in `/egg/points`, same order (the arm prefers eggs with a high average score) |
 | `/twin/egg_poses` | geometry_msgs/PoseArray | where the twin put the sim eggs, stamped with the camera image time |
 | `/free/dbg_image`, `/free/markers` | Image, MarkerArray | image / RViz eggs of the license-free detector |
 
@@ -292,7 +307,8 @@ Includes yolo_ros' `yolo.launch.py` with: `model` = `detection/yolo/egg_ball_ls_
 yolo_ros nodes: **yolo_node** runs the model on each colour image → **tracking_node** gives each egg a stable id
 (ByteTrack) → **detect_3d_node** takes the depth pixels inside the box, back-projects them with the camera
 intrinsics, and transforms the 3D box to `base_link` via TF → **debug_node** draws the image and RViz markers.
-**Anti-blink (hysteresis):** YOLO passes boxes from score 0.2; the tracker starts an object only at ≥ 0.5
+**One box per object:** `agnostic_nms` is on, so an object boxed as both "egg" and "ball" keeps only the
+higher-scoring box (per-class NMS kept both). **Anti-blink (hysteresis):** YOLO passes boxes from score 0.2; the tracker starts an object only at ≥ 0.5
 (`new_track_thresh`) but keeps an existing one down to 0.2 (`track_low_thresh`), so a score that wobbles around 0.5
 no longer makes the box blink.
 Options: `threshold:=…`, `device:=cpu` (no NVIDIA GPU; ~35 ms instead of ~4 ms per image), `model:=… model_type:=YOLO|World`.
@@ -301,9 +317,12 @@ Options: `threshold:=…`, `device:=cpu` (no NVIDIA GPU; ~35 ms instead of ~4 ms
 Subscribes to `detections_3d`. For each egg it looks up `camera_link` in TF and computes the straight-line
 distance. It keeps only eggs **20 cm – 1 m** from the camera (`min_distance_m`, `max_distance_m`) whose measured
 size is egg-like, **2–10 cm** (`min_size_m`, `max_size_m`; an egg is 44 × 57 mm); this rejects e.g. a hand box.
-Only `class_name == "egg"` counts, so a box classed "ball" is never sent to the arm. It logs X, Y, Z + distance,
+Only `class_name == "egg"` counts, so a box classed "ball" is never sent to the arm, and only with score **≥ 0.70** (`min_score`):
+the white ping-pong ball next to the egg was called "egg" at 0.2–0.75 for single frames (a real egg scores 0.77+, median 0.92),
+which made extra ghost eggs appear in the Isaac Sim twin. An "egg" box within 3 cm (`SAME_OBJECT_M`) of a "ball" box
+that scores at least as high is the same object and is ignored too. It logs X, Y, Z + distance,
 publishes the highest-score egg on `egg/point` and all accepted eggs on `egg/points` (PoseArray).
-Parameters: `detections`, `camera_frame`, the four limits above.
+Parameters: `detections`, `camera_frame`, the four limits above, `min_score`.
 
 ### `isaac/meshari_d455.py`
 Opens `Isaac SIm/meshari 1.usd` (unchanged) and saves `meshari_d455.usd` with:

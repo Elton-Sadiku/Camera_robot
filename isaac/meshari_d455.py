@@ -22,6 +22,7 @@ Run (from the project folder):
   isaac/isaac_ros2.sh isaac/meshari_d455.py --run                      # build, save, publish (GUI)
   isaac/isaac_ros2.sh isaac/meshari_d455.py --run --test-egg           # + table and egg
   isaac/isaac_ros2.sh isaac/meshari_d455.py --run --twin --twin-real-table 1.028   # + digital twin (desk rig)
+  ... --touch ~/Desktop/Mesharimovmentarm/touch_egg.py     # + the arm touches the eggs (no Script Editor needed)
 Command-line options (--pitch-deg, --roll-deg, --twin-real-table, --ns) override the SETTINGS for one run.
 """
 
@@ -86,6 +87,8 @@ ap.add_argument("--twin-real-z", action="store_true", help="twin: use the real Z
 ap.add_argument("--pitch-deg", type=float, default=CAMERA_PITCH_DEG, help="camera tilt, + = down")
 ap.add_argument("--roll-deg", type=float, default=CAMERA_ROLL_DEG)
 ap.add_argument("--ns", default=ROS_NAMESPACE, help="ROS 2 namespace of the sim camera")
+ap.add_argument("--touch", default="", help="with --run: a script to start inside Isaac Sim once the scene plays "
+                "(the arm: touch_egg.py) - instead of pasting it into the Script Editor")
 args = ap.parse_args()
 
 from isaacsim import SimulationApp  # noqa: E402
@@ -451,6 +454,18 @@ if args.run:
     twin = EggTwin(stage, None if args.twin_real_z else args.twin_real_table) if args.twin else None
     omni.timeline.get_timeline_interface().play()
     print(f"[d455] publishing on /{NS}/... - Ctrl+C or close the window to stop")
+    if args.touch:                                  # the arm script, as if Run in the Script Editor
+        import runpy
+
+        for _ in range(30):                         # let the scene settle a moment first
+            if twin:
+                twin.update()
+            app.update()
+        try:
+            print(f"[d455] starting the arm script {args.touch}", flush=True)
+            runpy.run_path(args.touch, run_name="__main__")
+        except Exception as e:                      # a broken arm script must not take the camera twin down
+            print(f"[d455] the arm script failed to start: {e}", flush=True)
     while app.is_running():
         if twin:
             twin.update()

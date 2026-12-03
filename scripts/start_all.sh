@@ -5,6 +5,8 @@
 #   scripts/start_all.sh            # real camera + Isaac Sim twin (default)
 #   scripts/start_all.sh real       # real camera only (with RViz)
 #   scripts/start_all.sh sim        # Isaac Sim only (test egg, its own D455, yolo on /sim)
+#   scripts/start_all.sh detect     # real camera + detection only (no RViz, no Isaac Sim) - what Meshari2arm.usd
+#                                   # starts on Play when Isaac Sim is already open
 #
 # Settings below: the desk test rig values. When the camera is on the robot, set MOUNT_ARGS="" (MOUNT_RPY is used)
 # and TWIN_ARGS="--twin-real-z".
@@ -13,10 +15,20 @@ set -u
 # ======================== SETTINGS - change values here ==================================================================
 # camera tilt of the DESK TEST RIG in radians (1 deg = 0.0174533); measure with scripts/measure_mount.py.
 #   On the robot: MOUNT_ARGS=""  (then shared/d455_model.py MOUNT_RPY is used)
-MOUNT_ARGS="mount_pitch:=0.2051 mount_roll:=-0.0009"      # desk rig, measured 30.11.2026 12:29: 11.75 deg down, -0.05 deg roll, 14.2 cm above the table
-# height of the REAL table in base_link (m), so the Isaac Sim egg keeps its height above the table.
-#   On the robot (same table as the sim): TWIN_ARGS="--twin-real-z"
-TWIN_ARGS="--twin-real-table 1.011"                         # desk rig: 1.153 m camera - 0.142 m above the table
+# one switch for where the camera is:  RIG=desk (test rig, default)  or  RIG=robot (camera in the robot's slot)
+#   RIG=robot scripts/start_all.sh detect     - re-measure the tilt on the robot (scripts/measure_mount.py) and put it
+#   into shared/d455_model.py MOUNT_RPY first
+RIG="${RIG:-desk}"
+if [ "$RIG" = robot ]; then
+    MOUNT_ARGS=""                                           # robot: shared/d455_model.py MOUNT_XYZ / MOUNT_RPY
+    TWIN_ARGS="--twin-real-z"                               # robot: same table as the sim
+else
+    MOUNT_ARGS="mount_pitch:=0.2051 mount_roll:=-0.0009"    # desk rig, measured 30.11.2026 12:29: 11.75 deg down, -0.05 deg roll, 14.2 cm above the table
+    TWIN_ARGS="--twin-real-table 1.011"                     # desk rig: 1.153 m camera - 0.142 m above the table
+fi
+# the arm script started inside Isaac Sim (twin / sim mode): the index fingertip touches the eggs.
+#   TOUCH=0 scripts/start_all.sh   -> camera + twin only, no arm
+TOUCH_SCRIPT="${TOUCH_SCRIPT:-$HOME/Desktop/Mesharimovmentarm/touch_egg.py}"
 LOG=/tmp/meshari_egg                                        # log files of every part
 # =========================================================================================================================
 MODE="${1:-twin}"
@@ -24,7 +36,9 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # other model: MODEL=detection/yolo/egg_ball_ls2_yolov8s.pt scripts/start_all.sh real
 # license-free detector (D-FINE + onnxruntime, no ultralytics / yolo_ros): DETECTOR=free scripts/start_all.sh real
 #   (MODEL=<model.onnx> picks another free model)
-DETECTOR="${DETECTOR:-yolo}"
+DETECTOR="${DETECTOR:-free}"   # license-free D-FINE detector (Apache-2.0 / MIT) by default; DETECTOR=yolo = the YOLO one (AGPL)
+TOUCH_ARGS=""
+if [ "${TOUCH:-1}" != 0 ] && [ -f "$TOUCH_SCRIPT" ]; then TOUCH_ARGS="--touch $TOUCH_SCRIPT"; fi
 MODEL_ARG=""
 if [ -n "${MODEL:-}" ]; then
     [ "$DETECTOR" = free ] && MODEL_ARG="-p model:=$(realpath "${MODEL}")" || MODEL_ARG="model:=$(realpath "${MODEL}")"
@@ -67,7 +81,7 @@ stop_all() {
 }
 trap stop_all EXIT INT TERM HUP
 
-echo "== meshari egg detection: mode '$MODE', detector '$DETECTOR'${MODEL_ARG:+  ($MODEL_ARG)}"
+echo "== meshari egg detection: mode '$MODE', rig '$RIG', detector '$DETECTOR'${MODEL_ARG:+  ($MODEL_ARG)}"
 case "$MODE" in
   real|twin)
     RVIZ=false; [ "$MODE" = real ] && RVIZ=true
@@ -75,24 +89,32 @@ case "$MODE" in
     sleep 6
     detector real
     if [ "$MODE" = twin ]; then
-        (cd "$ROOT" && isaac/isaac_ros2.sh isaac/meshari_d455.py --run --twin $TWIN_ARGS) >"$LOG/isaac.log" 2>&1 &
+        (cd "$ROOT" && isaac/isaac_ros2.sh isaac/meshari_d455.py --run --twin $TWIN_ARGS $TOUCH_ARGS) >"$LOG/isaac.log" 2>&1 &
         PIDS+=($!)
         echo "  started isaac twin  (log: $LOG/isaac.log) - the Isaac Sim window opens in ~30 s"
     fi
     ;;
+  detect)
+    ros camera "ros2 launch ros2/d455.launch.py rviz:=false $MOUNT_ARGS"
+    sleep 6
+    detector real
+    ;;
   sim)
-    (cd "$ROOT" && isaac/isaac_ros2.sh isaac/meshari_d455.py --run --test-egg) >"$LOG/isaac.log" 2>&1 &
+    (cd "$ROOT" && isaac/isaac_ros2.sh isaac/meshari_d455.py --run --test-egg $TOUCH_ARGS) >"$LOG/isaac.log" 2>&1 &
     PIDS+=($!)
     echo "  started isaac sim  (log: $LOG/isaac.log)"
     ros tf "ros2 launch ros2/d455.launch.py camera:=false"
     detector sim
     ;;
-  *) echo "unknown mode '$MODE' (real | twin | sim)"; exit 1 ;;
+  *) echo "unknown mode '$MODE' (real | twin | sim | detect)"; exit 1 ;;
 esac
 
 echo
-echo "Running. Egg positions below (Ctrl+C or close this window to stop everything):"
+echo "Running. Live view below (Ctrl+C or close this window to stop everything):"
+[ -n "$TOUCH_ARGS" ] && [ "$MODE" = twin -o "$MODE" = sim ] && echo "  the arm starts by itself in Isaac Sim ($TOUCH_SCRIPT)"
 echo
-tail -n 0 -F "$LOG/egg_xyz.log" 2>/dev/null | grep --line-buffered -E "egg #|ignored" &
+# one status line for the eggs (rewritten in place) + the arm's messages - instead of ~30 log lines per second;
+# the full logs stay in $LOG
+python3 "$ROOT/scripts/show_status.py" "$LOG" &
 PIDS+=($!)
 wait

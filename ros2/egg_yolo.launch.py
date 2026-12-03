@@ -57,6 +57,9 @@ def yolo(context):
         "input_image_topic": image, "input_depth_topic": depth, "input_depth_info_topic": info,
         "depth_image_units_divisor": divisor, "target_frame": L("target_frame"),
         "tracker": str(ROOT / "config" / "egg_bytetrack.yaml"),  # default ByteTrack drops scores < 0.25
+        # one object = one box: overlapping egg AND ball boxes compete, only the higher score survives
+        # (per-class NMS kept both, so the white ball came out as "ball" and "egg" at the same time)
+        "agnostic_nms": "True",
         "use_3d": "True", "use_tracking": "True", "use_debug": "True", "namespace": ns,
         # best effort: works with both the RealSense driver and Isaac Sim publishers
         "image_reliability": "2", "depth_image_reliability": "2", "depth_info_reliability": "2",
