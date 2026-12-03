@@ -138,6 +138,8 @@ PICK_REUSE_RADIUS = 0.03     # m: the virtual egg lying this close to where the 
                              # (and as) it lies - it is not moved there (that would look like a jump)
 PICK_AXIS_TOL_DEG = 8.0      # deg: an egg that already lies there is pinched along its long axis within this angle
 PICK_GRASP_CANDIDATES = 8    # grasp poses tried (best first) until one has straight moves down to / up from the egg
+PUT_BIAS_GAIN = 0.6          # share of the put-back egg's direction error the next put-down corrects (closed loop)
+PUT_BIAS_MAX_DEG = 30.0      # the learned put-down correction is kept within this
 PICK_LOW_START = 0.10         # m: a re-plan from a fingertip lower than table + this goes back onto the safe rise first
 PICK_YAW_PROBE_DEG = 8.0     # deg: first pick of a new egg - the pinch directions around the planned one are tried in
 PICK_YAW_PROBE_N = 4         # these steps (up to N each way) and the middle of the pickable range is used

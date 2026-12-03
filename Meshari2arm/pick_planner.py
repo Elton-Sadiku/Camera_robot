@@ -16,6 +16,8 @@ _PLACE = {}        # side -> (egg centre, pinch direction in rad) of the first p
 _IN_HAND = {}      # side -> where the held egg sits relative to the pinch centre (palm frame, measured on the lift):
                    # the thumb closes further than the index, so the egg sits ~1-2 cm along the pinch axis
 _IN_HAND_YAW = {}  # side -> how far the held egg's long axis is turned from the pinch axis (rad, about vertical)
+_PUT_BIAS = {}     # side -> learned from the result: how far the put-back egg still lay turned from its first direction
+                   # (the egg also turns while it is lowered and let go - the lift measurement cannot see that)
 
 
 def _jline(a, b, deg=0.7):
@@ -226,6 +228,7 @@ def _check_pick(model, out, ev, hand_now, egg, egg_after, t_grasp, t_released):
 def plan_pick(model, q_start, egg, info=None, hand_now="open", quick=False, egg_axis=None, tries=None):
     """see _plan_pick. Started mid-way (a re-plan on the move): the direct curve to the egg first; if that does not
     keep clear of the table / egg, back onto the safe rise and over to the egg as from home."""
+    _learn_put_bias(model, egg, egg_axis)
     try:
         return _plan_pick(model, q_start, egg, info=info, hand_now=hand_now, quick=quick, egg_axis=egg_axis, tries=tries)
     except RuntimeError:
@@ -234,6 +237,23 @@ def plan_pick(model, q_start, egg, info=None, hand_now="open", quick=False, egg_
             raise
         return _plan_pick(model, q_start, egg, info=info, hand_now=hand_now, quick=quick, egg_axis=egg_axis,
                           tries=tries, _via_ready=True)
+
+
+def _learn_put_bias(model, egg, egg_axis):
+    """A put-back egg lies there again: compare its direction with the one it should have (its first pick) and move
+    the next put-down's aim by part of the error (closed loop on the result, so the error does not add up)."""
+    place = _PLACE.get(model.side)
+    if egg_axis is None or place is None:
+        return
+    if np.linalg.norm(np.asarray(place[0])[:2] - np.asarray(egg)[:2]) > PICK_REUSE_RADIUS:
+        return
+    lies = math.atan2(egg_axis[1], egg_axis[0])
+    err = (lies - place[1] + math.pi / 2) % math.pi - math.pi / 2               # line directions: mod 180 deg
+    old = _PUT_BIAS.get(model.side, 0.0)
+    lim = math.radians(PUT_BIAS_MAX_DEG)
+    _PUT_BIAS[model.side] = max(-lim, min(lim, old + PUT_BIAS_GAIN * err))
+    print(f"[touch egg] put-back egg lies {math.degrees(err):+.0f} deg from its first direction - next put-down aims "
+          f"{math.degrees(_PUT_BIAS[model.side]):+.0f} deg against it", flush=True)
 
 
 def _plan_pick(model, q_start, egg, info=None, hand_now="open", quick=False, egg_axis=None, tries=None, skip=0,
@@ -301,7 +321,7 @@ def _plan_pick(model, q_start, egg, info=None, hand_now="open", quick=False, egg
             return True
         # turn the hand so that the EGG lies as at first; if the full correction cannot be reached cleanly, half / none
         for frac in (1.0, 0.5, 0.0):
-            p_yaw = place[1] - frac * _IN_HAND_YAW.get(model.side, 0.0)
+            p_yaw = place[1] - frac * (_IN_HAND_YAW.get(model.side, 0.0) + _PUT_BIAS.get(model.side, 0.0))
             p_axis = np.array([math.cos(p_yaw), math.sin(p_yaw), 0.0])
             for qp in pinch_candidates(model, p_centre, [q_grasp], p_egg, ("squeeze",), check_egg=False,
                                        n_random=PICK_YAW_PROBE_TRIES, egg_axis=p_axis)[:PICK_GRASP_CANDIDATES]:
@@ -426,6 +446,7 @@ def plan_pick_centred(model, q_start, egg, info=None, hand_now="open", quick=Fal
     is moved to the middle of the range of directions this hand can pick at that spot, so the egg - put back, it
     turns a little - can still be picked as it lies next time (at the edge of the range it could not)."""
     _PLACE.pop(model.side, None)                # a new egg: no put-back spot yet (the probes below must not use one)
+    _PUT_BIAS.pop(model.side, None)
     out = plan_pick(model, q_start, egg, info=info, hand_now=hand_now, quick=quick)
     if info is None or "egg_yaw" not in info:
         return out
@@ -470,6 +491,7 @@ def plan_pick_new(model, q_start, egg, info=None, hand_now="open"):
     """a new egg, planned fast (the arm is moving: re-plan on the move) - no direction probes; its put-back spot and
     direction are this first pick's"""
     _PLACE.pop(model.side, None)
+    _PUT_BIAS.pop(model.side, None)
     out = plan_pick(model, q_start, egg, info=info, hand_now=hand_now, quick=True)
     if info is not None and "egg_yaw" in info:
         _PLACE[model.side] = (np.array(egg, dtype=float), info["egg_yaw"])
