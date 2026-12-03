@@ -33,6 +33,10 @@ MIN_EGG_SIZE_M = 0.02     # accepted real size of the box (an egg is 44 x 57 mm)
 MAX_EGG_SIZE_M = 0.10
 EGG_RADIUS_M = 0.022      # visible egg surface -> egg centre (half the 44 mm egg width)
 CPU_THREADS = 4           # onnxruntime threads
+DEVICE = "auto"           # "auto": the NVIDIA GPU when it can be used (PyTorch + transformers, ~17 ms per image), else
+                          # the CPU (onnxruntime, ~70-100 ms); "cuda" or "cpu" to force one. Same results on both
+                          # (checked on the 215 validation images: identical detections).
+GPU_PKGS = "~/egg_free_pkgs_gpu"   # transformers, safetensors, huggingface_hub, tokenizers, pillow (pip --target)
 ONE_EGG = True            # only ONE egg on the table: the "egg" with the highest score is the egg; every other "egg" box
                           # (a ball / look-alike the model also calls egg) is ignored and not sent to the robot
 SCORE_AVG = 0.4           # share of the newest frame in each object's average score (the choice does not flip on one frame)
@@ -99,6 +103,10 @@ class EggDetect(Node):
         self.egg_avg = {}         # track id -> (average score, time last seen) of every "egg" box
         self.best_tid = None      # the one egg (ONE_EGG)
 
+        self.gpu = None
+        want = str(self.declare_parameter("device", DEVICE).value)
+        if want in ("auto", "cuda"):
+            self.gpu = self._load_gpu(model, want)
         so = ort.SessionOptions()
         so.intra_op_num_threads = threads
         self.sess = ort.InferenceSession(model, so, providers=["CPUExecutionProvider"])
@@ -132,12 +140,38 @@ class EggDetect(Node):
                                f"(keep {self.keep}), eggs {100 * self.d_min:.0f}-{100 * self.d_max:.0f} cm")
 
     # ------------------------------------------------------------------ detection
+    def _load_gpu(self, onnx_path, want):
+        """The same trained D-FINE weights (model.safetensors next to model.onnx) in PyTorch on the GPU, or None"""
+        try:
+            sys.path.insert(0, os.path.expanduser(GPU_PKGS))
+            import warnings
+            warnings.filterwarnings("ignore")
+            import torch
+            from transformers import DFineForObjectDetection
+            if not torch.cuda.is_available():
+                raise RuntimeError("no CUDA GPU for PyTorch")
+            torch.backends.cuda.matmul.allow_tf32 = False      # exact fp32: the same detections as the CPU model
+            torch.backends.cudnn.allow_tf32 = False
+            m = DFineForObjectDetection.from_pretrained(str(Path(onnx_path).parent)).eval().cuda()
+            self.torch = torch
+            self.get_logger().info(f"egg detection on the GPU ({torch.cuda.get_device_name(0)})")
+            return m
+        except Exception as e:                         # no GPU / packages / weights: the CPU model
+            lvl = self.get_logger().warn if want == "cuda" else self.get_logger().info
+            lvl(f"egg detection on the CPU (GPU not used: {e})")
+            return None
+
     def detect(self, bgr):
         h, w = bgr.shape[:2]
         x = cv2.resize(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB), (self.size, self.size), interpolation=cv2.INTER_LINEAR)
         x = (x.astype(np.float32) / 255.0).transpose(2, 0, 1)[None]
         t = time.time()
-        scores, boxes = self.sess.run(None, {"images": x})
+        if self.gpu is not None:
+            with self.torch.no_grad():
+                o = self.gpu(pixel_values=self.torch.from_numpy(x).cuda())
+                scores, boxes = o.logits.sigmoid().cpu().numpy(), o.pred_boxes.cpu().numpy()
+        else:
+            scores, boxes = self.sess.run(None, {"images": x})
         self.t_inf = (self.t_inf + [time.time() - t])[-30:]
         sc, cl = scores[0].max(1), scores[0].argmax(1)
         keep = sc >= self.keep
@@ -270,7 +304,7 @@ class EggDetect(Node):
             cv2.rectangle(bgr, (x0, y0), (x1, y1), col, 2)
             cv2.putText(bgr, text, (x0, max(y0 - 6, 12)), cv2.FONT_HERSHEY_SIMPLEX, 0.5, col, 2, cv2.LINE_AA)
         ms = 1000 * float(np.mean(self.t_inf)) if self.t_inf else 0
-        cv2.putText(bgr, f"D-FINE (Apache-2.0)  {ms:.0f} ms", (8, bgr.shape[0] - 10), cv2.FONT_HERSHEY_SIMPLEX, 0.5,
+        cv2.putText(bgr, f"D-FINE (Apache-2.0) {'GPU' if self.gpu is not None else 'CPU'}  {ms:.0f} ms", (8, bgr.shape[0] - 10), cv2.FONT_HERSHEY_SIMPLEX, 0.5,
                     (255, 255, 255), 1, cv2.LINE_AA)
         self.pub_scores.publish(scores)     # first, so egg/points and its scores arrive together
         self.pub_all.publish(allp)          # also when empty: the twin then knows there is no egg
