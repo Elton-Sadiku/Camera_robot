@@ -28,7 +28,7 @@ else
 fi
 # the arm script started inside Isaac Sim (twin / sim mode): the index fingertip touches the eggs.
 #   TOUCH=0 scripts/start_all.sh   -> camera + twin only, no arm
-TOUCH_SCRIPT="${TOUCH_SCRIPT:-$HOME/Desktop/Mesharimovmentarm/touch_egg.py}"
+TOUCH_SCRIPT="${TOUCH_SCRIPT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/Meshari2arm/touch_egg.py}"
 LOG=/tmp/meshari_egg                                        # log files of every part
 # =========================================================================================================================
 MODE="${1:-twin}"

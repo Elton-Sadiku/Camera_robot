@@ -22,7 +22,7 @@ Run (from the project folder):
   isaac/isaac_ros2.sh isaac/meshari_d455.py --run                      # build, save, publish (GUI)
   isaac/isaac_ros2.sh isaac/meshari_d455.py --run --test-egg           # + table and egg
   isaac/isaac_ros2.sh isaac/meshari_d455.py --run --twin --twin-real-table 1.028   # + digital twin (desk rig)
-  ... --touch ~/Desktop/Mesharimovmentarm/touch_egg.py     # + the arm touches the eggs (no Script Editor needed)
+  ... --touch Meshari2arm/touch_egg.py             # + the arm touches the eggs (no Script Editor needed)
 Command-line options (--pitch-deg, --roll-deg, --twin-real-table, --ns) override the SETTINGS for one run.
 """
 

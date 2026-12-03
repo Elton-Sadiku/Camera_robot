@@ -10,7 +10,7 @@ The program is split into (all next to this file):
     touch_egg.py        this file: running it inside Isaac Sim (and the offline check)
 
 IN ISAAC SIM (Window > Script Editor > paste > Run), with the egg scene open:
-    REAL CAMERA:  cd ~/Desktop/camera/Camera1/Task2 && scripts/start_all.sh
+    REAL CAMERA:  cd .. && scripts/start_all.sh detect    (the repository's camera side)
                   (real D455 + egg detection + Isaac Sim with a twin egg that follows the real egg)
     test egg:     isaac/isaac_ros2.sh isaac/meshari_d455.py --run --test-egg
   1. Press Play (start_all.sh already plays).
@@ -55,7 +55,7 @@ from pxr import Sdf, Usd, UsdGeom, UsdPhysics
 # the parts of this program live next to this file: make them importable (also when Isaac runs it with runpy or it
 # is pasted into the Script Editor), and reload them so a changed file is used on the next Run / Play
 _HERE = os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() else \
-    os.path.expanduser("~/Desktop/Mesharimovmentarm")
+    os.path.expanduser("~/Desktop/camera/Camera1/Task2/Meshari2arm")
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 import touch_settings  # noqa: E402

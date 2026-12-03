@@ -28,7 +28,7 @@ from pxr import Gf, Sdf, Usd, UsdGeom
 HERE = os.path.dirname(os.path.abspath(__file__))
 # ============================== SETTINGS ==============================
 TOUCH_SCRIPT = os.path.join(HERE, "touch_egg.py")             # the arm
-TASK2 = os.path.expanduser("~/Desktop/camera/Camera1/Task2")   # the camera project
+TASK2 = os.path.dirname(HERE)                                  # the camera project: this repository (one level up)
 START_DETECTION = os.environ.get("MESHARI2ARM_DETECTION", "1") != "0"   # on Play: start the real camera +
                               # detection if it is not running yet (MESHARI2ARM_DETECTION=0: never)
 START_ARM = True              # on Play: start the arm

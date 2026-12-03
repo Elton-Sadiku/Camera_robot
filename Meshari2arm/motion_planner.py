@@ -66,7 +66,7 @@ def _ready_cache_file():
     try:
         here = os.path.dirname(os.path.abspath(__file__))
     except NameError:                                   # pasted into the Script Editor: no __file__
-        here = os.path.expanduser("~/Desktop/Mesharimovmentarm")
+        here = os.path.expanduser("~/Desktop/camera/Camera1/Task2/Meshari2arm")
     return os.path.join(here, "ready_cache.json")
 
 

@@ -2,11 +2,11 @@
 # Starts Isaac Sim 5.1 with its ROS 2 Humble bridge and opens the robot scene Meshari2arm_O6.usd.
 # Then: allow the file's scripts (Yes) and press Play - camera + detection, the egg twin and the arm start by themselves.
 #   ./run_robot.sh                       (MESHARI2ARM_DETECTION=0 ./run_robot.sh = without the real camera)
-# Same ROS 2 / DDS environment as ~/Desktop/camera/Camera1/Task2/isaac/isaac_ros2.sh, so ROS 2 terminals see the topics.
+# Same ROS 2 / DDS environment as ../isaac/isaac_ros2.sh, so ROS 2 terminals see the topics.
 set -e
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ISAACSIM="${ISAACSIM:-$HOME/isaacsim}"
-TASK2="${TASK2:-$HOME/Desktop/camera/Camera1/Task2}"
+TASK2="${TASK2:-$(cd "$HERE/.." && pwd)}"                 # the camera side = this repository (one level up)
 
 # Isaac Sim (Python 3.11) must not see the system ROS (Python 3.10) or conda
 strip() { echo "$1" | tr ':' '\n' | grep -v -E '^/opt/ros/|/(mini|ana)conda[^/]*/' | grep -v '^$' | paste -sd: ; }

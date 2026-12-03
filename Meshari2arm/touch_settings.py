@@ -24,7 +24,7 @@ MIN_AVG_SCORE_LEADER = 0.75  # several eggs in view: one that averages at least 
 LEAD_MARGIN = 0.03       # than every other egg is clearly the real one (egg on a can 0.78 vs object on the table 0.74)
 MIN_AVG_SCORE = 0.80     # real camera: an egg whose AVERAGE detection score over the window is below this is a
                          # look-alike (the white ping-pong ball scored 0.70-0.90, mean 0.77; the real egg mean 0.90)
-SCORES_TOPICS = ("/egg/points", "/egg/scores")   # from ros2/egg_xyz.py: the real eggs and their detection scores
+SCORES_TOPICS = ("/egg/points", "/egg/scores")   # from the egg detector (free_detector/ or ros2/egg_xyz.py): the real eggs and their detection scores
 REAL_TO_SIM_XY = (0.1306, -0.043)   # real base_link -> sim, as the twin does (CAMERA_SLOT_XYZ - REAL_CAMERA_XY)
 SCORE_MATCH_M = 0.04     # a sim egg gets the score of the real detection this close (x, y) to it
 TRACK_RADIUS = 0.03      # detections this close in consecutive frames = the same egg
