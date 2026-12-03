@@ -101,8 +101,6 @@ Details: `free_detector/README.md` (detector), `Meshari2arm/README.md` and `Mesh
 | OpenCV, numpy | images, 3D math | Apache-2.0 / BSD |
 | NVIDIA Isaac Sim | simulation, digital twin | NVIDIA license |
 
-No YOLO / ultralytics (AGPL) or yolo_ros (GPL) code is used. *Not legal advice - check before a product release.*
-
 ## Status and next steps
 
 * The simulation picks the real-camera egg (about 4 of 5 picks hold); the real arm is not driven yet (its motors
