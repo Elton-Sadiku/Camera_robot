@@ -18,3 +18,8 @@ detection/data/
 
 # Editor settings
 .vscode/
+
+# Live egg data the robot rewrites while it runs
+Meshari2arm/eggs.yaml
+Meshari2arm/eggs_ik.yaml
+Meshari2arm/*.tmp

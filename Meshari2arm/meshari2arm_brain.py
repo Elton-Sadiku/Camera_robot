@@ -42,6 +42,11 @@ TWIN_REAL_TABLE_Z = 1.011     # z of the REAL table in base_link (desk rig); Non
 CAMERA_SLOT_XY = (0.1306, -0.043)   # sim camera slot (x, y)
 REAL_CAMERA_XY = (0.0, 0.0)         # the real camera's middle in the real base_link
 TABLE_TOP, EGG_WIDTH = 0.953, 0.044
+# eggs.yaml: the eggs the camera sees, saved by themselves while the robot runs (tools/eggs_to_ik.py reads it)
+SAVE_EGGS_YAML = os.path.join(HERE, "eggs.yaml")   # None = do not save
+SAVE_EVERY_S = 1.0            # check at most this often
+SAVE_MOVE_M = 0.005           # rewrite only when an egg moved more than this, or an egg came / went
+SAVE_STEADY_S = 0.5           # an egg must be seen this long before it is saved (no flicker)
 # ======================================================================
 
 EGG_PATH = "/World/TestEgg"
@@ -75,7 +80,9 @@ class EggTwin:
             prim = stage.GetPrimAtPath(p)
             op = next(o for o in UsdGeom.Xformable(prim).GetOrderedXformOps()
                       if o.GetOpType() == UsdGeom.XformOp.TypeTranslate)
-            self.slots.append({"prim": prim, "op": op, "pos": None, "last": 0.0, "visible": p == EGG_PATH})
+            self.slots.append({"prim": prim, "op": op, "pos": None, "last": 0.0, "visible": p == EGG_PATH,
+                               "raw": None, "since": 0.0})
+        self.saved, self.next_save = None, 0.0           # eggs last written to eggs.yaml, when to check again
         self.active = False                               # becomes True with the first camera message
         if not rclpy.ok():
             rclpy.init()
@@ -95,6 +102,7 @@ class EggTwin:
             log("the real camera is sending eggs - the sim eggs now follow it")
         dx, dy = CAMERA_SLOT_XY[0] - REAL_CAMERA_XY[0], CAMERA_SLOT_XY[1] - REAL_CAMERA_XY[1]
         dets = [(q.position.x + dx, q.position.y + dy, self._z(q.position.z)) for q in m.poses]
+        raws = [(q.position.x, q.position.y, q.position.z) for q in m.poses]
         pairs = sorted(((math.dist(d[:2], s["pos"][:2]), i, j) for i, d in enumerate(dets)
                         for j, s in enumerate(self.slots) if s["pos"] is not None and now - s["last"] < TWIN_HIDE_AFTER_S),
                        key=lambda t: t[0])
@@ -104,6 +112,7 @@ class EggTwin:
                 continue
             s = self.slots[j]
             s["pos"] = tuple(o + TWIN_SMOOTH * (n - o) for o, n in zip(s["pos"], dets[i]))
+            s["raw"] = raws[i]
             s["last"] = now
             used_d.add(i)
             used_s.add(j)
@@ -113,7 +122,7 @@ class EggTwin:
             free = [j for j, s in enumerate(self.slots) if j not in used_s and now - s["last"] >= TWIN_HIDE_AFTER_S]
             if not free:
                 break
-            self.slots[free[0]].update(pos=d, last=now)
+            self.slots[free[0]].update(pos=d, last=now, raw=raws[i], since=now)
             used_s.add(free[0])
 
     def update(self):
@@ -130,6 +139,41 @@ class EggTwin:
                 if seen != s["visible"]:
                     (UsdGeom.Imageable(s["prim"]).MakeVisible if seen else UsdGeom.Imageable(s["prim"]).MakeInvisible)()
                     s["visible"] = seen
+        self._save(now)
+
+    def _save(self, now):
+        """Writes the eggs seen now to eggs.yaml when they changed. With no egg in view the file is kept as it was
+        (the hand hides the egg while picking it - the last place it was seen stays in the file)."""
+        if SAVE_EGGS_YAML is None or now < self.next_save:
+            return
+        self.next_save = now + SAVE_EVERY_S
+        eggs = [s for s in self.slots if s["pos"] is not None and s["raw"] is not None
+                and now - s["last"] < TWIN_HIDE_AFTER_S and now - s["since"] >= SAVE_STEADY_S]
+        if not eggs:
+            return
+        eggs.sort(key=lambda s: (s["pos"][0], s["pos"][1]))   # a fixed order: left to right
+        pts = [s["pos"] for s in eggs]
+        if self.saved is not None and len(pts) == len(self.saved) and \
+                all(math.dist(a, b) <= SAVE_MOVE_M for a, b in zip(pts, self.saved)):
+            return
+        try:
+            import yaml
+            doc = {"frame": "robot model base_link (m): x left, y forward = minus, z up",
+                   "recorded": time.strftime("%Y-%m-%d %H:%M:%S"),
+                   "eggs": [{"id": k + 1,
+                             "x": round(s["pos"][0], 4), "y": round(s["pos"][1], 4), "z": round(s["pos"][2], 4),
+                             "camera": {"x": round(s["raw"][0], 4), "y": round(s["raw"][1], 4),
+                                        "z": round(s["raw"][2], 4)}}
+                            for k, s in enumerate(eggs)]}
+            tmp = SAVE_EGGS_YAML + ".tmp"
+            with open(tmp, "w") as f:
+                yaml.safe_dump(doc, f, sort_keys=False)
+            os.replace(tmp, SAVE_EGGS_YAML)               # a reader never sees a half-written file
+            self.saved = pts
+            log(f"saved {len(pts)} egg(s) to {SAVE_EGGS_YAML}")
+        except Exception as e:
+            log(f"could not save {SAVE_EGGS_YAML}: {e}")
+            self.next_save = now + 10.0
 
     def close(self):
         try:
