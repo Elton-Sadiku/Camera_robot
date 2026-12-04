@@ -54,6 +54,8 @@ folder can be anywhere.
 | `o6_hand_control.py` | window with sliders / poses for the two O6 hands |
 | `ready_cache.json` | saved "rise with the least movement" result |
 | `Meshari2arm_O6_holding.usd`, `tools/build_holding_scene.py` | a scene where the hand already holds the egg (on top of `Meshari2arm_O6.usd`) |
+| `eggs.yaml` (not in git) | the eggs the camera sees, in robot coordinates - written by the robot by itself while it runs (settings `SAVE_*` in `meshari2arm_brain.py`), or once with `/usr/bin/python3 tools/record_eggs.py` |
+| `tools/eggs_to_ik.py` | `~/isaacsim/python.sh tools/eggs_to_ik.py pinch` (or `tip`): eggs.yaml -> 7 joint angles per egg in `eggs_ik.yaml`; end point = pinch centre between thumb and index, or the index fingertip |
 | `Read_acuator/` | C++ ROS 2 Humble node that reads the RobStride motors over CAN (read only) - see its README |
 | `STM32_CAN_Bridge/` | NUCLEO-L432KC firmware: the PC's CAN interface (slcan over USB) - see its README; `build/` = ready to flash |
 | `DOCUMENTATION.md` | the full project log |
