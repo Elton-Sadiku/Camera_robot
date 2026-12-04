@@ -818,3 +818,22 @@ Holding the hand alone needs ~0.74 / 0.39 N m, with a 1 kg book ~2.35 / 1.25 N m
 stall: it needs a gear / linkage of about 10:1 or a stronger servo (e.g. Feetech STS3215, ~2-3 N m). With a book the
 Biceps (RS02) and Elbow (RS00) are near their rated torque when the arm is stretched out.
 Values from reseller copies of the RobStride / Feetech datasheets - check the official manuals before buying.
+
+## 25. Distance accuracy measured with a laser (4 December 2026)
+
+Laser from the camera glass in front of the left lens (the depth origin) to the egg's shell, compared with the
+detector's "cm from the camera" (the egg's centre = shell + 22 mm):
+
+| Laser to shell | + 22 mm (centre) | Camera before | Camera with `DEPTH_CORRECTION_M` (+13 mm) | Left |
+|---|---|---|---|---|
+| 29.3 cm | 31.5 cm | 30.0 cm | 31.3 cm | -2 mm |
+| 38.9 cm | 41.1 cm | 39.9 cm | 41.2 cm | +1 mm |
+| 48.9 cm | 51.1 cm | 50.0 cm | 51.3 cm (checked live) | +2 mm |
+| 49.0 cm | 51.2 cm | - | 51.0 cm (new point, after the correction) | -2 mm |
+
+The camera placed the egg's centre a constant ~13 mm too close (differences between the points were right within
+~2 %), so one correction along the line of sight fixes it: `DEPTH_CORRECTION_M = 0.013` in
+`free_detector/egg_detect_node.py` (parameter `depth_correction_m`). Distance error now within +-2.5 mm. The depth
+origin lies a few mm behind the glass (Intel D400 datasheet, "Depth Start Point"), so measured from that point the
+correction could be a few mm larger. Still to do on the robot: check X, Y, Z separately from the robot's base.
+

@@ -32,6 +32,9 @@ MAX_DISTANCE_M = 1.0
 MIN_EGG_SIZE_M = 0.02     # accepted real size of the box (an egg is 44 x 57 mm)
 MAX_EGG_SIZE_M = 0.10
 EGG_RADIUS_M = 0.022      # visible egg surface -> egg centre (half the 44 mm egg width)
+DEPTH_CORRECTION_M = 0.013  # measured: the D455 placed the egg centre 13 mm too close (laser from the camera glass to
+                          # the egg shell at 29.3 / 38.9 / 48.9 cm, + the 22 mm radius, vs the camera: 30.0 / 39.9 /
+                          # 50.0 cm -> short by 15 / 12 / 11 mm). Added along the line of sight; left +-2.5 mm.
 CPU_THREADS = 4           # onnxruntime threads
 DEVICE = "auto"           # "auto": the NVIDIA GPU when it can be used (PyTorch + transformers, ~17 ms per image), else
                           # the CPU (onnxruntime, ~70-100 ms); "cuda" or "cpu" to force one. Same results on both
@@ -97,7 +100,8 @@ class EggDetect(Node):
         self.d_max = float(self.declare_parameter("max_distance_m", MAX_DISTANCE_M).value)
         self.s_min = float(self.declare_parameter("min_size_m", MIN_EGG_SIZE_M).value)
         self.s_max = float(self.declare_parameter("max_size_m", MAX_EGG_SIZE_M).value)
-        self.offset = float(self.declare_parameter("surface_offset_m", EGG_RADIUS_M).value)
+        self.offset = float(self.declare_parameter("surface_offset_m", EGG_RADIUS_M).value) + \
+            float(self.declare_parameter("depth_correction_m", DEPTH_CORRECTION_M).value)
         threads = int(self.declare_parameter("threads", CPU_THREADS).value)
         self.one_egg = bool(self.declare_parameter("one_egg", ONE_EGG).value)
         self.egg_avg = {}         # track id -> (average score, time last seen) of every "egg" box

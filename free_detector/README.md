@@ -86,5 +86,6 @@ python3 free_detector/eval_compare.py
    One egg: of all "egg" boxes only the one with the highest average score is the egg (stays chosen 0.5 s without
    being seen; another one takes over only when it scores > 0.05 higher).
 3. Depth in the middle half of the egg box; the nearest 40 % of those pixels = the egg's front surface.
-4. Centre = surface + 22 mm (egg radius) along the viewing ray, using the colour camera's intrinsics.
+4. Centre = surface + 22 mm (egg radius) + 13 mm measured depth correction (`DEPTH_CORRECTION_M`, laser test:
+   within +-2.5 mm) along the viewing ray, using the colour camera's intrinsics.
 5. Camera optical frame -> `base_link` with TF. Accepted only 20 cm - 1 m from `camera_link`, real size 2-10 cm.
